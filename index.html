@@ -59,6 +59,46 @@
 
         <p id="level-notice" class="level-notice hidden" role="status"></p>
         <div id="level-grid" class="level-grid" role="list"></div>
+
+        <section id="overall-stats-panel" class="overall-stats-panel" aria-label="Overall Game Statistics">
+          <div class="overall-stats-header">
+            <h3 class="overall-stats-title">Overall Forge Statistics</h3>
+            <button id="btn-reset-progress" class="btn btn-slate btn-sm" type="button">Reset Progress</button>
+          </div>
+          <div id="reset-confirm-panel" class="reset-confirm-panel hidden" role="alertdialog" aria-label="Confirm reset progress">
+            <p class="reset-confirm-text">Are you sure you want to reset all saved scores, times, ratings, and unlocked levels?</p>
+            <div class="reset-confirm-actions">
+              <button id="btn-reset-cancel" class="btn btn-slate btn-sm" type="button">Cancel</button>
+              <button id="btn-reset-confirm" class="btn btn-ember btn-sm" type="button">Confirm Reset</button>
+            </div>
+          </div>
+          <div class="overall-stats-grid">
+            <div class="completion-stat">
+              <span class="completion-stat-label">Total Score</span>
+              <span id="stat-total-score" class="completion-stat-value">0</span>
+            </div>
+            <div class="completion-stat">
+              <span class="completion-stat-label">Completed</span>
+              <span id="stat-total-completed" class="completion-stat-value">0 / 5 (0%)</span>
+            </div>
+            <div class="completion-stat">
+              <span class="completion-stat-label">Total Play Time</span>
+              <span id="stat-total-time" class="completion-stat-value">00:00</span>
+            </div>
+            <div class="completion-stat">
+              <span class="completion-stat-label">Total Attempts</span>
+              <span id="stat-total-attempts" class="completion-stat-value">0</span>
+            </div>
+            <div class="completion-stat">
+              <span class="completion-stat-label">Total Mistakes</span>
+              <span id="stat-total-mistakes" class="completion-stat-value">0</span>
+            </div>
+            <div class="completion-stat">
+              <span class="completion-stat-label">Best Performance</span>
+              <span id="stat-best-level" class="completion-stat-value">None yet</span>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
@@ -261,6 +301,14 @@
           <span class="stat-label">Hazard</span>
           <span id="hud-hazard-status" class="stat-value">NONE</span>
         </div>
+        <div id="hud-score-pill" class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <div id="hud-mistakes-pill" class="stat-pill">
+          <span class="stat-label">Mistakes</span>
+          <span id="hud-mistakes" class="stat-value">0</span>
+        </div>
       </div>
 
       <div class="hud-progress-strip">
@@ -338,7 +386,15 @@
             <p id="overlay-kicker" class="overlay-kicker">LEVEL COMPLETED!</p>
             <h2 id="overlay-title" class="overlay-title">The First Alignment</h2>
             <p id="overlay-message" class="overlay-message"></p>
-            <div id="completion-stats" class="completion-stats">
+            <div id="completion-stats" class="completion-stats completion-stats-grid">
+              <div class="completion-stat">
+                <span class="completion-stat-label">Final Score</span>
+                <span id="completion-score-value" class="completion-stat-value">0</span>
+              </div>
+              <div class="completion-stat">
+                <span class="completion-stat-label">Performance Rating</span>
+                <span id="completion-rating-value" class="completion-stat-value">Gold</span>
+              </div>
               <div class="completion-stat">
                 <span class="completion-stat-label">Completion Time</span>
                 <span id="completion-time-value" class="completion-stat-value">00:00</span>
@@ -346,6 +402,14 @@
               <div class="completion-stat">
                 <span class="completion-stat-label">Attempts</span>
                 <span id="completion-attempts-value" class="completion-stat-value">1</span>
+              </div>
+              <div class="completion-stat">
+                <span class="completion-stat-label">Mistakes</span>
+                <span id="completion-mistakes-value" class="completion-stat-value">0</span>
+              </div>
+              <div class="completion-stat">
+                <span class="completion-stat-label">Stages Completed</span>
+                <span id="completion-stages-value" class="completion-stat-value">1 / 1</span>
               </div>
             </div>
             <div class="overlay-actions overlay-actions-wrap">

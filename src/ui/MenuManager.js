@@ -50,9 +50,37 @@ window.G1350 = window.G1350 || {};
         this.audio.unlockAndStartMusic();
         this.audio.playClick();
         this.renderLevelCards();
+        this.hideResetConfirm();
         this.clearLevelNotice();
         this.navigateTo("levels");
       });
+
+      if (this.el.btnResetProgress) {
+        this.el.btnResetProgress.addEventListener("click", () => {
+          this.audio.playClick();
+          if (this.el.resetConfirmPanel) {
+            this.el.resetConfirmPanel.classList.remove("hidden");
+          }
+        });
+      }
+
+      if (this.el.btnResetCancel) {
+        this.el.btnResetCancel.addEventListener("click", () => {
+          this.audio.playClick();
+          this.hideResetConfirm();
+        });
+      }
+
+      if (this.el.btnResetConfirm) {
+        this.el.btnResetConfirm.addEventListener("click", () => {
+          this.audio.playClick();
+          this.progress = Storage.resetProgress();
+          this.hideResetConfirm();
+          this.syncVictoryBadge();
+          this.renderLevelCards();
+          this.showLevelNotice("All saved progress has been reset.");
+        });
+      }
 
       this.el.btnHowTo.addEventListener("click", () => {
         this.audio.unlockAndStartMusic();
@@ -211,6 +239,7 @@ window.G1350 = window.G1350 || {};
       this.progress = Storage.loadProgress();
       this.syncVictoryBadge();
       this.renderLevelCards();
+      this.hideResetConfirm();
       this.clearLevelNotice();
 
       this.el.gameShell.classList.add("is-hidden");
@@ -295,6 +324,7 @@ window.G1350 = window.G1350 || {};
           </div>
           <h3 class="level-name">${meta.title}</h3>
           <p class="level-desc">${isUnlocked ? meta.description : `Complete Sector 0${meta.id - 1} to unlock.`}</p>
+          ${this.renderCardStatsMarkup(meta.id, isCompleted)}
         `;
 
         if (isUnlocked) {
@@ -307,6 +337,73 @@ window.G1350 = window.G1350 || {};
 
         grid.appendChild(card);
       });
+
+      this.renderOverallStats();
+    }
+
+    /**
+     * Formats elapsed seconds as MM:SS for menu summaries.
+     * @param {number} totalSeconds
+     * @returns {string}
+     */
+    formatDuration(totalSeconds) {
+      const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+      const mins = String(Math.floor(safe / 60)).padStart(2, "0");
+      const secs = String(safe % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    /**
+     * Returns a compact best-score / rating summary line for completed level cards.
+     * @param {number} levelId
+     * @param {boolean} isCompleted
+     * @returns {string}
+     */
+    renderCardStatsMarkup(levelId, isCompleted) {
+      const stat = this.progress?.levelStats?.[String(levelId)];
+      if (!isCompleted || !stat) return "";
+      const bestScore = Number.isFinite(stat.bestScore) ? stat.bestScore : (stat.score || 0);
+      const bestRating = stat.bestRating || stat.rating || "Bronze";
+      const timeText = this.formatDuration(stat.bestTime || 0);
+      return `<p class="level-card-stats">Best: ${bestScore} &bull; ${bestRating} &bull; ${timeText}</p>`;
+    }
+
+    /**
+     * Hides the Reset Progress confirmation prompt.
+     */
+    hideResetConfirm() {
+      if (this.el.resetConfirmPanel) {
+        this.el.resetConfirmPanel.classList.add("hidden");
+      }
+    }
+
+    /**
+     * Updates the Overall Game Statistics panel from current saved progress.
+     */
+    renderOverallStats() {
+      const stats = Storage.computeOverallStats(this.progress);
+      if (this.el.statTotalScore) {
+        this.el.statTotalScore.textContent = String(stats.totalScore);
+      }
+      if (this.el.statTotalCompleted) {
+        this.el.statTotalCompleted.textContent = `${stats.completedCount} / ${stats.totalLevels} (${stats.completionPct}%)`;
+      }
+      if (this.el.statTotalTime) {
+        this.el.statTotalTime.textContent = this.formatDuration(stats.totalPlayingTime);
+      }
+      if (this.el.statTotalAttempts) {
+        this.el.statTotalAttempts.textContent = String(stats.totalAttempts);
+      }
+      if (this.el.statTotalMistakes) {
+        this.el.statTotalMistakes.textContent = String(stats.totalMistakes);
+      }
+      if (this.el.statBestLevel) {
+        if (stats.bestLevel) {
+          this.el.statBestLevel.textContent = `Sector 0${stats.bestLevel.level} — ${stats.bestLevel.rating} (${stats.bestLevel.score})`;
+        } else {
+          this.el.statBestLevel.textContent = "None yet";
+        }
+      }
     }
 
     showLevelNotice(text) {

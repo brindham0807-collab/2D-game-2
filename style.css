@@ -1398,3 +1398,182 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   PHASE 19: PLAYER RESULTS, OVERALL STATS & RESET CONFIRM
+   ========================================================= */
+
+.completion-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(110px, 1fr));
+  gap: 0.55rem 0.9rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(14, 10, 7, 0.72);
+  border: 1px solid rgba(224, 138, 88, 0.28);
+  border-radius: 8px;
+}
+
+.completion-stats-grid > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  color: rgba(244, 224, 198, 0.76);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.completion-stats-grid strong {
+  font-size: 0.98rem;
+  color: #ffd27d;
+  letter-spacing: 0.03em;
+}
+
+.rating-Perfect {
+  color: #7dffb3 !important;
+  text-shadow: 0 0 10px rgba(125, 255, 179, 0.45);
+}
+
+.rating-Gold {
+  color: #ffd27d !important;
+  text-shadow: 0 0 10px rgba(255, 210, 125, 0.35);
+}
+
+.rating-Silver {
+  color: #cbd5e1 !important;
+}
+
+.rating-Bronze {
+  color: #e08a58 !important;
+}
+
+.level-card-stats {
+  margin-top: 0.55rem;
+  font-size: 0.76rem;
+  color: #ffd27d;
+  letter-spacing: 0.04em;
+  opacity: 0.92;
+}
+
+.overall-stats-panel {
+  margin-top: 1.35rem;
+  padding: 1rem 1.15rem;
+  background: rgba(18, 13, 10, 0.85);
+  border: 1px solid rgba(224, 138, 88, 0.32);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.overall-stats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.overall-stats-title {
+  margin: 0;
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffd27d;
+}
+
+.overall-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.overall-stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.55rem 0.7rem;
+  background: rgba(10, 7, 5, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+}
+
+.overall-stat-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(244, 224, 198, 0.7);
+}
+
+.overall-stat-value {
+  font-size: 0.95rem;
+  color: #ffe3b8;
+}
+
+.reset-confirm-panel {
+  margin-bottom: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  background: rgba(65, 20, 14, 0.72);
+  border: 1px solid rgba(255, 112, 82, 0.45);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.reset-confirm-panel.hidden {
+  display: none;
+}
+
+.reset-confirm-text {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #ffd7cc;
+}
+
+.reset-confirm-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-danger-outline {
+  border-color: rgba(255, 112, 82, 0.55);
+  color: #ffb8a8;
+}
+
+.btn-danger-outline:hover {
+  background: rgba(255, 112, 82, 0.16);
+  border-color: #ff8a6b;
+}
+
+.btn-danger-solid {
+  background: linear-gradient(135deg, #a83222, #7a2116);
+  border: 1px solid #ff8a6b;
+  color: #fff2ed;
+}
+
+.btn-danger-solid:hover {
+  filter: brightness(1.1);
+}
+
+.btn-small {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 680px) {
+  .completion-stats-grid,
+  .overall-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .completion-stats-grid,
+  .overall-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

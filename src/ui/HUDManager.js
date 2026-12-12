@@ -180,6 +180,17 @@ window.G1350 = window.G1350 || {};
         this.el.hazardStatusValue.classList.toggle("is-aligned", hs === "CLEAR");
       }
 
+      if (this.el.scoreValue) {
+        this.el.scoreValue.textContent = (telemetry.score || 0).toLocaleString();
+        this.el.scoreValue.classList.toggle("is-active", (telemetry.score || 0) > 0);
+      }
+      if (this.el.mistakesValue) {
+        const mCount = telemetry.mistakes || 0;
+        this.el.mistakesValue.textContent = String(mCount);
+        this.el.mistakesValue.classList.toggle("is-misaligned", mCount > 0);
+        this.el.mistakesValue.classList.toggle("is-aligned", mCount === 0);
+      }
+
       // 4c. Mirror/Scope control target button (shown on levels with rotating mirrors)
       if (this.el.targetButton) {
         if (telemetry.hasMirrors) {

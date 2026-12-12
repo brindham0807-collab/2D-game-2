@@ -76,6 +76,15 @@ window.G1350 = window.G1350 || {};
       this.completionTimer = 0;
       this.collisionRecoveryTimer = 0;
       this.collisionCount = 0;
+      this.score = 0;
+      this.awardedObjectives = new Set();
+      this.laserMisalignmentCount = 0;
+      this.gearSyncMistakeCount = 0;
+      this.failedStageCount = 0;
+      this.finalScoreAwarded = false;
+      this.lastLockedWarningTime = -10;
+      this.missedBeamHoldTimer = 0;
+      this.missedSpellCounted = false;
       this.wasAllRingsAligned = false;
       this.feedbackMessage = "";
       this.feedbackKind = "info";
@@ -158,6 +167,15 @@ window.G1350 = window.G1350 || {};
       this.completionTimer = 0;
       this.collisionRecoveryTimer = 0;
       this.collisionCount = 0;
+      this.score = 0;
+      this.awardedObjectives = new Set();
+      this.laserMisalignmentCount = 0;
+      this.gearSyncMistakeCount = 0;
+      this.failedStageCount = 0;
+      this.finalScoreAwarded = false;
+      this.lastLockedWarningTime = -10;
+      this.missedBeamHoldTimer = 0;
+      this.missedSpellCounted = false;
       this.wasAllRingsAligned = false;
       this.feedbackMessage = "";
       this.feedbackKind = "info";
@@ -396,6 +414,7 @@ window.G1350 = window.G1350 || {};
           rec.triggerWrongOrderWarning();
           if (freshWarning) {
             this.stageMistakeCount += 1;
+            this.failedStageCount += 1;
             if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
             const activeStage = this.stages[this.currentStageIndex];
             this.setFeedback(
@@ -417,6 +436,7 @@ window.G1350 = window.G1350 || {};
             rec.triggerWrongOrderWarning();
             if (freshWarning) {
               this.sequenceMistakeCount += 1;
+              this.failedStageCount += 1;
               if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
               const expectedRec = this.receivers.find((r) => r.id === expectedSeqId);
               this.setFeedback(
@@ -430,6 +450,7 @@ window.G1350 = window.G1350 || {};
 
         const result = rec.update(dt, hits);
         if (result.newlyActivated) {
+          this.awardObjective(`receiver:${rec.id}`, 150);
           if (this.requiredSequence.length > 0 && rec.id === expectedSeqId) {
             this.sequenceIndex += 1;
             this.syncReceiverSequenceMetadata();
@@ -466,6 +487,10 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < this.receivers.length; i += 1) {
         const rec = this.receivers[i];
         if (rec.isLocked && !rec.isStageLocked && (receiverHitCounts.get(rec) || 0) > 0) {
+          if (this.elapsedTime - this.lastLockedWarningTime >= 1.5) {
+            this.gearSyncMistakeCount += 1;
+            this.lastLockedWarningTime = this.elapsedTime;
+          }
           this.setFeedback(
             this.stages.length > 0
               ? "Incorrect gear synchronization! Lock all Puzzle Rings before engaging this receiver."
@@ -474,6 +499,21 @@ window.G1350 = window.G1350 || {};
             2.2
           );
           break;
+        }
+      }
+
+      // Track sustained misaligned active laser attempts without counting brief sweeping transitions
+      const activeScope = this.getActiveTheodolite();
+      if (activeScope && activeScope.isActivated && activeScope.isMissingTarget && Math.abs(activeScope.angularVelocity) < 0.08) {
+        this.missedBeamHoldTimer += dt;
+        if (this.missedBeamHoldTimer >= 0.7 && !this.missedSpellCounted) {
+          this.laserMisalignmentCount += 1;
+          this.missedSpellCounted = true;
+        }
+      } else {
+        this.missedBeamHoldTimer = 0;
+        if (activeScope && (!activeScope.isMissingTarget || !activeScope.isActivated)) {
+          this.missedSpellCounted = false;
         }
       }
 
@@ -565,12 +605,16 @@ window.G1350 = window.G1350 || {};
       }
 
       const allReceiversActive = this.receivers.length === 0 || activeReceiversCount === this.receivers.length;
+      if (allReceiversActive && this.receivers.length > 0) {
+        this.awardObjective("bonus:all_receivers", 300);
+      }
       const allGearsEnergized = this.gears.length === 0 || energizedCount === this.gears.length;
       const allRingsAligned = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
       const allSequenceComplete = this.requiredSequence.length === 0 || this.sequenceIndex >= this.requiredSequence.length;
       const allStagesComplete = this.stages.length === 0 || this.currentStageIndex >= this.stages.length;
       if (allRingsAligned && !this.wasAllRingsAligned && this.puzzleRings.length > 0) {
         this.wasAllRingsAligned = true;
+        this.awardObjective("rings:all", 200);
         if (typeof this.onGearSync === "function") this.onGearSync();
         this.setFeedback("Puzzle Rings synchronized! Main Forge Receiver unlocked.", "success", 2.6);
       }
@@ -667,6 +711,7 @@ window.G1350 = window.G1350 || {};
       }
 
       stage.completed = true;
+      this.awardObjective(`stage:${stage.id}`, 250);
       this.currentStageIndex += 1;
 
       if (stage.onCompleteTriggerUnstableCore) {
@@ -748,6 +793,44 @@ window.G1350 = window.G1350 || {};
         s.vx *= Math.max(0, 1 - dt * 1.6);
         s.vy *= Math.max(0, 1 - dt * 1.6);
       }
+    }
+
+    awardObjective(key, points) {
+      if (this.awardedObjectives.has(key)) return false;
+      this.awardedObjectives.add(key);
+      this.score += Math.max(0, Math.round(points));
+      return true;
+    }
+
+    getTotalMistakes() {
+      return this.laserMisalignmentCount + this.gearSyncMistakeCount + this.failedStageCount;
+    }
+
+    finalizeScore(attempts = 1) {
+      if (!this.finalScoreAwarded) {
+        this.finalScoreAwarded = true;
+        if (this.stages.length === 0) {
+          this.awardObjective(`stage:sector-${this.id}`, 250);
+        }
+        const parSeconds = this.config.parSeconds || (this.id * 45 + 15);
+        const speedBonus = Math.max(0, Math.round((parSeconds - Math.min(parSeconds, this.elapsedTime)) * 5));
+        const precisionBonus = Math.max(
+          0,
+          350 - this.getTotalMistakes() * 45 - Math.max(0, (attempts || 1) - 1) * 75
+        );
+        this.score += speedBonus + precisionBonus;
+      }
+      const parSeconds = this.config.parSeconds || (this.id * 45 + 15);
+      const totalMistakes = this.getTotalMistakes();
+      const rating = ns.Storage && typeof ns.Storage.computePerformanceRating === "function"
+        ? ns.Storage.computePerformanceRating({
+          mistakes: totalMistakes,
+          attempts,
+          elapsedSeconds: this.elapsedTime,
+          parSeconds
+        })
+        : "Gold";
+      return { score: this.score, rating, parSeconds };
     }
 
     getEnergizedGearCount() {
@@ -875,6 +958,9 @@ window.G1350 = window.G1350 || {};
           hazard.triggerCollisionEffect();
           this.collisionRecoveryTimer = 1.5;
           this.collisionCount += 1;
+          if (resetAny) {
+            this.failedStageCount += 1;
+          }
           if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
           const stageLabel = activeStage ? activeStage.name : "Stage";
           this.setFeedback(
@@ -901,6 +987,8 @@ window.G1350 = window.G1350 || {};
               hazard.triggerCollisionEffect();
               this.collisionRecoveryTimer = 1.5;
               this.collisionCount += 1;
+              this.failedStageCount += 1;
+              if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
               this.setFeedback(
                 `${hazard.label} struck ${rec.label}! Stage reset — pause firing while it sweeps past.`,
                 "danger",
@@ -1000,6 +1088,10 @@ window.G1350 = window.G1350 || {};
       const theo = this.getActiveTheodolite();
       if (!theo) return null;
       const activated = theo.toggleActivated();
+      if (activated && !theo.isAligned) {
+        this.laserMisalignmentCount += 1;
+        this.missedSpellCounted = true;
+      }
       return { activated, isAligned: theo.isAligned };
     }
 
@@ -1185,6 +1277,14 @@ window.G1350 = window.G1350 || {};
         remainingObjectives,
         progressPct,
         elapsedSeconds: this.elapsedTime,
+        score: this.score,
+        mistakes: this.getTotalMistakes(),
+        laserMisalignments: this.laserMisalignmentCount,
+        gearSyncMistakes: this.gearSyncMistakeCount,
+        failedStages: this.failedStageCount,
+        stagesCompleted: stageTotal > 0 ? stageDone : (this.forgeActivated ? 1 : 0),
+        stagesTotal: stageTotal > 0 ? stageTotal : 1,
+        parSeconds: this.config.parSeconds || 90,
         forgeActivated: this.forgeActivated
       };
     }

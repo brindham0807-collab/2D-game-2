@@ -13,6 +13,7 @@ window.G1350 = window.G1350 || {};
     id: 2,
     name: "The Moving Ashes",
     difficulty: "Medium",
+    parSeconds: 85,
     objective: "Power the coupled gears to synchronize both puzzle rings, then align the laser past moving charcoal drafts to activate the main receiver.",
     hint: "First aim upward-right (~336°) at the bronze Drive Gear between Draft 1's sweeps until both Puzzle Rings lock into alignment. Then aim slightly downward-right (~005°) past Draft 2 to charge the main Forge Receiver.",
     completionMessage: "Coupled gears synchronized and ember energy delivered past the moving ashes! Sector 03 is now unlocked.",

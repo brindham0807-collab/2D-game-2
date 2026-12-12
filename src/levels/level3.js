@@ -13,6 +13,7 @@ window.G1350 = window.G1350 || {};
     id: 3,
     name: "The Mirror Foundry",
     difficulty: "Intermediate",
+    parSeconds: 115,
     objective: "Activate all three energy receivers in sequence (#1 Gear Drive → #2 Upper → #3 Carrier) using rotating mirrors.",
     hint: "Follow the receiver order (#1 → #2 → #3): first fire at #1 Gear Drive (325°). Then aim at M1 (~351°) → M2 (~338°) to activate #2 Upper Receiver past the moving shutter. Finally rotate M2 (~023°) → M3 (~045°) to activate #3 Carrier Receiver.",
     completionMessage: "Mirror Foundry sequence #1 → #2 → #3 completed! Sector 04 is now unlocked.",

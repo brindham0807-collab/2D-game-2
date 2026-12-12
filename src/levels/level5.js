@@ -14,6 +14,7 @@ window.G1350 = window.G1350 || {};
     id: 5,
     name: "The Ember Core",
     difficulty: "Master",
+    parSeconds: 260,
     objective: "Awaken the three gear systems, align the optical paths, charge both condensers, ignite the Ember Core, then stabilize the unstable Final Surge sequence.",
     hint: "Stages 1–4 awaken the Ember Core. When the Core turns unstable: Stage 5 fires at ~209° (Overflow Gear/Ring NW past Draft West), Stage 6 sets M7 (~147°) & fires at ~032° into Harmonic Relay, and Stage 7 fires back at ~236° through M5/M6 past Draft Crown to restore THE EMBER CORE!",
     completionMessage: "You stabilized the unstable Ember Core and completed every trial of G1350: Ember Theodolite!",

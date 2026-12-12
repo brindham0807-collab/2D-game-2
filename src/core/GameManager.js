@@ -647,11 +647,22 @@ window.G1350 = window.G1350 || {};
         if (this.tutorialManager) {
           this.tutorialManager.finish();
         }
+        const { score, rating, parSeconds } = this.level.finalizeScore(this.attempts);
+        const stageTotal = this.level.stages.length > 0 ? this.level.stages.length : 1;
+        const stagesDone = this.level.stages.length > 0 ? this.level.currentStageIndex : 1;
         const levelStats = {
           elapsedSeconds: this.level.elapsedTime || 0,
           attempts: this.attempts || 1,
           collisions: this.level.collisionCount || 0,
-          mistakes: (this.level.sequenceMistakeCount || 0) + (this.level.stageMistakeCount || 0)
+          mistakes: this.level.getTotalMistakes(),
+          laserMisalignments: this.level.laserMisalignmentCount || 0,
+          gearSyncMistakes: this.level.gearSyncMistakeCount || 0,
+          failedStages: this.level.failedStageCount || 0,
+          stagesCompleted: stagesDone,
+          stagesTotal: stageTotal,
+          score,
+          rating,
+          parSeconds
         };
         if (typeof this.onLevelComplete === "function") {
           this.onLevelComplete(this.currentLevelNumber, levelStats);
@@ -678,11 +689,24 @@ window.G1350 = window.G1350 || {};
           ? this.level.config.completionMessage
           : "Energy connection established! The next sector is now unlocked.";
 
+        if (this.overlay.completionScoreValue) {
+          this.overlay.completionScoreValue.textContent = score.toLocaleString();
+        }
+        if (this.overlay.completionRatingValue) {
+          this.overlay.completionRatingValue.textContent = rating;
+          this.overlay.completionRatingValue.className = `completion-stat-value rating-${rating}`;
+        }
         if (this.overlay.completionTimeValue) {
           this.overlay.completionTimeValue.textContent = timeStr;
         }
         if (this.overlay.completionAttemptsValue) {
           this.overlay.completionAttemptsValue.textContent = String(this.attempts);
+        }
+        if (this.overlay.completionMistakesValue) {
+          this.overlay.completionMistakesValue.textContent = String(levelStats.mistakes);
+        }
+        if (this.overlay.completionStagesValue) {
+          this.overlay.completionStagesValue.textContent = `${stagesDone} / ${stageTotal}`;
         }
         if (this.overlay.statsRow) {
           this.overlay.statsRow.classList.remove("hidden");

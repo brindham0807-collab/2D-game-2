@@ -13,6 +13,7 @@ window.G1350 = window.G1350 || {};
     id: 4,
     name: "The Furnace of Trials",
     difficulty: "Hard",
+    parSeconds: 165,
     objective: "Synchronize both gear trains & puzzle rings, time rotating platforms and charcoal drafts, and converge dual laser paths on all receivers.",
     hint: "1) Time past Draft 1 (NW, ~313°) to power Gear Train A & North Emitter, align M1 (~045°), and wait for North Rotating Gate to open into Upper Crucible. 2) Time past horizontal Draft 2 (SW, ~047°) to power Gear Train B & align South Emitter, and set M2 (~337°) + M3 (~004°). 3) Fire Theodolite (~343°) through M3 past Draft 3 while South Rotating Gate opens so both beams converge on Heart of Trials!",
     completionMessage: "The Furnace of Trials is calibrated! All gear trains, rotating platforms, and dual ember beams are synchronized. Sector 05 is now unlocked.",

@@ -13,6 +13,7 @@ window.G1350 = window.G1350 || {};
     id: 1,
     name: "The First Alignment",
     difficulty: "Beginner",
+    parSeconds: 40,
     objective: "Align the Theodolite and connect the starting energy node to the receiving energy node across the chasm.",
     hint: "Rotate the Theodolite clockwise toward 000° along the straight viaduct across the chasm, then press Space (or Interact) to activate the laser into the receiving node.",
     completionMessage: "Straight laser connection established across the chasm! The receiving energy node is active.",
