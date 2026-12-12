@@ -1,0 +1,349 @@
+window.G1350 = window.G1350 || {};
+
+(function (ns) {
+  const { LevelRegistry, Storage } = ns;
+
+  const TRANSITION_MS = 240;
+
+  /**
+   * Manages main menu screens (Main, Level Selection, How To Play, Settings),
+   * transitions, click-spam guarding, settings persistence, and launching gameplay.
+   */
+  class MenuManager {
+    constructor({ elements, gameManager, audioManager, workshopBackground }) {
+      this.el = elements;
+      this.gameManager = gameManager;
+      this.audio = audioManager;
+      this.background = workshopBackground;
+
+      this.currentView = "main"; // "main" | "levels" | "howto" | "settings" | "game"
+      this.isTransitioning = false;
+      this.settings = Storage.loadSettings();
+      this.progress = Storage.loadProgress();
+    }
+
+    init() {
+      this.audio.updateSettings(this.settings);
+      this.syncSettingsUI();
+      this.renderLevelCards();
+      this.bindEvents();
+      this.updateFullscreenButton();
+
+      // Show main menu on load without starting gameplay automatically.
+      this.el.menuRoot.classList.remove("is-hidden");
+      this.el.gameShell.classList.add("is-hidden");
+      this.activateScreen("main");
+      this.background.start();
+    }
+
+    bindEvents() {
+      // Main menu navigation buttons
+      this.el.btnPlay.addEventListener("click", () => {
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+        this.launchLevel(1);
+      });
+
+      this.el.btnLevels.addEventListener("click", () => {
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+        this.renderLevelCards();
+        this.clearLevelNotice();
+        this.navigateTo("levels");
+      });
+
+      this.el.btnHowTo.addEventListener("click", () => {
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+        this.navigateTo("howto");
+      });
+
+      this.el.btnSettings.addEventListener("click", () => {
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+        this.syncSettingsUI();
+        this.updateFullscreenButton();
+        this.navigateTo("settings");
+      });
+
+      // Back buttons on secondary screens
+      this.el.backButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.audio.playClick();
+          this.navigateTo("main");
+        });
+      });
+
+      // Settings controls
+      this.el.toggleSound.addEventListener("click", () => {
+        this.settings.soundEnabled = !this.settings.soundEnabled;
+        this.commitSettings();
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+      });
+
+      this.el.musicSlider.addEventListener("input", () => {
+        this.settings.musicVolume = Number(this.el.musicSlider.value) / 100;
+        this.commitSettings();
+      });
+
+      this.el.sfxSlider.addEventListener("input", () => {
+        this.settings.sfxVolume = Number(this.el.sfxSlider.value) / 100;
+        this.commitSettings();
+      });
+
+      this.el.sfxSlider.addEventListener("change", () => {
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+      });
+
+      this.el.btnFullscreen.addEventListener("click", () => {
+        this.audio.unlockAndStartMusic();
+        this.audio.playClick();
+        this.toggleFullscreen();
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        this.updateFullscreenButton();
+      });
+
+      // Return to menu from gameplay HUD or overlay
+      if (this.el.btnGameMenu) {
+        this.el.btnGameMenu.addEventListener("click", () => {
+          this.audio.playClick();
+          this.returnToMainMenu();
+        });
+      }
+
+      if (this.el.btnOverlayMenu) {
+        this.el.btnOverlayMenu.addEventListener("click", () => {
+          this.audio.playClick();
+          this.returnToMainMenu();
+        });
+      }
+
+      // Keyboard Escape support to go back or return to menu
+      window.addEventListener("keydown", (event) => {
+        if (event.code !== "Escape" || this.isTransitioning) return;
+        if (this.currentView === "levels" || this.currentView === "howto" || this.currentView === "settings") {
+          event.preventDefault();
+          this.audio.playClick();
+          this.navigateTo("main");
+        }
+      });
+    }
+
+    navigateTo(targetView) {
+      if (this.isTransitioning || this.currentView === targetView) return;
+      this.isTransitioning = true;
+
+      const currentScreen = this.getScreenElement(this.currentView);
+      const nextScreen = this.getScreenElement(targetView);
+
+      if (currentScreen) {
+        currentScreen.classList.remove("is-active");
+      }
+
+      window.setTimeout(() => {
+        if (currentScreen) {
+          currentScreen.classList.add("is-hidden");
+        }
+        if (nextScreen) {
+          nextScreen.classList.remove("is-hidden");
+          // Force reflow so the CSS entry transition plays cleanly.
+          void nextScreen.offsetWidth;
+          nextScreen.classList.add("is-active");
+        }
+        this.currentView = targetView;
+        this.isTransitioning = false;
+      }, TRANSITION_MS);
+    }
+
+    launchLevel(levelNumber) {
+      if (this.isTransitioning) return;
+
+      if (!LevelRegistry.hasLevel(levelNumber)) {
+        this.showLevelNotice(`Sector 0${levelNumber} is unlocked and awaiting Phase 3 forge construction.`);
+        return;
+      }
+
+      this.isTransitioning = true;
+      this.el.menuRoot.classList.add("is-leaving");
+
+      window.setTimeout(() => {
+        this.background.stop();
+        this.el.menuRoot.classList.add("is-hidden");
+        this.el.menuRoot.classList.remove("is-leaving");
+        this.el.gameShell.classList.remove("is-hidden");
+
+        this.currentView = "game";
+        this.gameManager.startLevel(levelNumber);
+        this.isTransitioning = false;
+      }, TRANSITION_MS);
+    }
+
+    returnToMainMenu() {
+      if (this.isTransitioning || this.currentView !== "game") return;
+      this.isTransitioning = true;
+
+      this.gameManager.stopGameplay();
+      this.progress = Storage.loadProgress();
+      this.renderLevelCards();
+
+      this.el.gameShell.classList.add("is-hidden");
+      this.el.menuRoot.classList.remove("is-hidden");
+      this.background.start();
+      this.activateScreen("main");
+      this.currentView = "main";
+
+      window.setTimeout(() => {
+        this.isTransitioning = false;
+      }, TRANSITION_MS);
+    }
+
+    activateScreen(viewName) {
+      ["main", "levels", "howto", "settings"].forEach((name) => {
+        const el = this.getScreenElement(name);
+        if (!el) return;
+        if (name === viewName) {
+          el.classList.remove("is-hidden");
+          el.classList.add("is-active");
+        } else {
+          el.classList.remove("is-active");
+          el.classList.add("is-hidden");
+        }
+      });
+    }
+
+    getScreenElement(name) {
+      const map = {
+        main: this.el.screenMain,
+        levels: this.el.screenLevels,
+        howto: this.el.screenHowTo,
+        settings: this.el.screenSettings
+      };
+      return map[name] || null;
+    }
+
+    renderLevelCards() {
+      this.progress = Storage.loadProgress();
+      const summaries = LevelRegistry.getLevelSummaries();
+      const grid = this.el.levelGrid;
+      grid.innerHTML = "";
+
+      summaries.forEach((meta) => {
+        const isCompleted = this.progress.completedLevels.includes(meta.id);
+        const isUnlocked = meta.id <= this.progress.highestUnlocked;
+        const isImplemented = LevelRegistry.hasLevel(meta.id);
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "level-card";
+        card.dataset.levelId = String(meta.id);
+
+        if (isUnlocked) {
+          card.classList.add("is-unlocked");
+          if (isCompleted) card.classList.add("is-completed");
+        } else {
+          card.classList.add("is-locked");
+          card.disabled = true;
+          card.setAttribute("aria-disabled", "true");
+        }
+
+        const statusLabel = !isUnlocked
+          ? "LOCKED"
+          : isCompleted
+            ? "CALIBRATED"
+            : isImplemented
+              ? "UNLOCKED"
+              : "AWAITING FORGE";
+
+        const badgeIcon = !isUnlocked ? "&#128274;" : isCompleted ? "&#10003;" : "&#9881;";
+
+        card.innerHTML = `
+          <div class="level-card-top">
+            <span class="level-num">SECTOR 0${meta.id}</span>
+            <span class="level-badge">${badgeIcon} ${statusLabel}</span>
+          </div>
+          <h3 class="level-name">${meta.title}</h3>
+          <p class="level-desc">${isUnlocked ? meta.description : `Complete Sector 0${meta.id - 1} to unlock.`}</p>
+        `;
+
+        if (isUnlocked) {
+          card.addEventListener("click", () => {
+            this.audio.unlockAndStartMusic();
+            this.audio.playClick();
+            this.launchLevel(meta.id);
+          });
+        }
+
+        grid.appendChild(card);
+      });
+    }
+
+    showLevelNotice(text) {
+      if (!this.el.levelNotice) return;
+      this.el.levelNotice.textContent = text;
+      this.el.levelNotice.classList.remove("hidden");
+    }
+
+    clearLevelNotice() {
+      if (!this.el.levelNotice) return;
+      this.el.levelNotice.textContent = "";
+      this.el.levelNotice.classList.add("hidden");
+    }
+
+    commitSettings() {
+      Storage.saveSettings(this.settings);
+      this.audio.updateSettings(this.settings);
+      this.syncSettingsUI();
+    }
+
+    syncSettingsUI() {
+      const enabled = this.settings.soundEnabled;
+      this.el.toggleSound.textContent = enabled ? "ON" : "OFF";
+      this.el.toggleSound.setAttribute("aria-pressed", String(enabled));
+      this.el.toggleSound.classList.toggle("is-on", enabled);
+
+      const musicPct = Math.round(this.settings.musicVolume * 100);
+      const sfxPct = Math.round(this.settings.sfxVolume * 100);
+      this.el.musicSlider.value = String(musicPct);
+      this.el.musicValue.textContent = `${musicPct}%`;
+      this.el.sfxSlider.value = String(sfxPct);
+      this.el.sfxValue.textContent = `${sfxPct}%`;
+    }
+
+    updateFullscreenButton() {
+      const btn = this.el.btnFullscreen;
+      if (!btn) return;
+      if (!document.fullscreenEnabled) {
+        btn.disabled = true;
+        btn.textContent = "UNSUPPORTED";
+        return;
+      }
+      const active = Boolean(document.fullscreenElement);
+      btn.textContent = active ? "EXIT FULLSCREEN" : "ENTER FULLSCREEN";
+      btn.setAttribute("aria-pressed", String(active));
+    }
+
+    toggleFullscreen() {
+      if (!document.fullscreenEnabled) return;
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    handleLevelComplete(levelNumber) {
+      this.progress = Storage.markLevelCompleted(levelNumber, LevelRegistry.TOTAL_PLANNED_LEVELS);
+      this.audio.playUnlockChime();
+    }
+
+    handleHazardHit() {
+      this.audio.playHazardHit();
+    }
+  }
+
+  ns.MenuManager = MenuManager;
+})(window.G1350);

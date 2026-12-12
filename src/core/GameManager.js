@@ -23,16 +23,20 @@ window.G1350 = window.G1350 || {};
    * HUD updates, level loading, and the requestAnimationFrame loop.
    */
   class GameManager {
-    constructor({ canvas, hud, overlay }) {
+    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null }) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.hud = hud;
       this.overlay = overlay;
+      this.onLevelComplete = onLevelComplete;
+      this.onHazardHit = onHazardHit;
 
       this.logicalWidth = 960;
       this.logicalHeight = 540;
       this.currentLevelNumber = 1;
       this.level = null;
+      this.isRunning = false;
+      this.isPointerAiming = false;
 
       this.input = {
         up: false,
@@ -53,11 +57,36 @@ window.G1350 = window.G1350 || {};
       this.loop = this.loop.bind(this);
     }
 
-    init() {
-      this.loadLevel(this.currentLevelNumber);
+    init(autoStart = false) {
       this.bindEvents();
       this.handleResize();
+      if (autoStart) {
+        this.startLevel(this.currentLevelNumber);
+      }
+    }
+
+    startLevel(levelNumber) {
+      this.clearInput();
+      this.loadLevel(levelNumber);
+      this.isRunning = true;
+      this.handleResize();
       this.startLoop();
+    }
+
+    stopGameplay() {
+      this.isRunning = false;
+      this.isPointerAiming = false;
+      this.clearInput();
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
+    clearInput() {
+      Object.keys(this.input).forEach((key) => {
+        this.input[key] = false;
+      });
     }
 
     loadLevel(levelNumber) {
@@ -102,6 +131,40 @@ window.G1350 = window.G1350 || {};
       });
 
       this.bindTouchButtons();
+      this.bindCanvasPointerAim();
+    }
+
+    bindCanvasPointerAim() {
+      const aimTowardEvent = (event) => {
+        if (!this.isRunning || !this.level || this.level.status !== "playing") return;
+        const rect = this.canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const scaleX = this.logicalWidth / rect.width;
+        const scaleY = this.logicalHeight / rect.height;
+        const pointerX = (event.clientX - rect.left) * scaleX;
+        const pointerY = (event.clientY - rect.top) * scaleY;
+
+        for (let i = 0; i < this.level.theodolites.length; i += 1) {
+          const theo = this.level.theodolites[i];
+          if (theo.isPlayerNear && !theo.locked) {
+            theo.angle = ns.Geometry.normalizeAngle(Math.atan2(pointerY - theo.y, pointerX - theo.x));
+          }
+        }
+      };
+
+      this.canvas.addEventListener("pointerdown", (e) => {
+        this.isPointerAiming = true;
+        aimTowardEvent(e);
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (this.isPointerAiming) aimTowardEvent(e);
+      });
+
+      window.addEventListener("pointerup", () => {
+        this.isPointerAiming = false;
+      });
     }
 
     bindTouchButtons() {
@@ -124,6 +187,8 @@ window.G1350 = window.G1350 || {};
     }
 
     handleKeyDown(event) {
+      if (!this.isRunning) return;
+
       if (event.code === "KeyR") {
         event.preventDefault();
         this.resetCurrentLevel();
@@ -164,6 +229,7 @@ window.G1350 = window.G1350 || {};
     }
 
     loop(timestamp) {
+      if (!this.isRunning) return;
       const rawDt = (timestamp - this.lastTimestamp) / 1000;
       this.lastTimestamp = timestamp;
       const dt = Math.min(rawDt, 0.05);
@@ -194,6 +260,9 @@ window.G1350 = window.G1350 || {};
       this.overlayShownForStatus = status;
 
       if (status === "hazard_hit") {
+        if (typeof this.onHazardHit === "function") {
+          this.onHazardHit();
+        }
         this.overlay.kicker.textContent = "THERMAL CONTACT";
         this.overlay.title.textContent = "Surveyor Singed";
         this.overlay.message.textContent = "Avoid active thermal vents while aligning the Theodolite and moving to the exit.";
@@ -203,12 +272,15 @@ window.G1350 = window.G1350 || {};
       }
 
       if (status === "complete") {
+        if (typeof this.onLevelComplete === "function") {
+          this.onLevelComplete(this.currentLevelNumber);
+        }
         const hasNext = LevelRegistry.hasLevel(this.currentLevelNumber + 1);
         this.overlay.kicker.textContent = "SECTOR CALIBRATED";
         this.overlay.title.textContent = `${this.level.name} Clear`;
         this.overlay.message.textContent = hasNext
           ? "Optical gear energized and exit hatch reached."
-          : "Sector 01 complete. Architecture is ready for Sectors 02–05 in upcoming phases.";
+          : "Sector 01 complete. Sector 02 is now unlocked in Level Selection (coming in Phase 3).";
         this.overlay.actionButton.textContent = hasNext ? "Next Sector" : "Replay Sector";
         this.overlay.root.classList.remove("hidden");
       }

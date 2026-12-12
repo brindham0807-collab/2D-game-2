@@ -7,7 +7,162 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Phase 2: Dark Fantasy Blacksmith Workshop Menu & Navigation -->
+  <div id="menu-root" class="menu-root">
+    <canvas id="menu-bg-canvas" class="menu-bg-canvas" aria-hidden="true"></canvas>
+
+    <!-- Main Menu Screen -->
+    <section id="screen-main" class="menu-screen is-active" aria-label="Main Menu">
+      <div class="menu-panel menu-panel-main">
+        <div class="forge-crest" aria-hidden="true">
+          <span class="crest-ring"></span>
+          <span class="crest-code">G1350</span>
+        </div>
+        <p class="menu-subtitle">SUBTERRANEAN BRASS &amp; OPTICAL FORGE</p>
+        <h1 class="game-title">G1350: Ember Theodolite</h1>
+        <p class="menu-tagline">Align the ember beam. Awaken the clockwork gears. Escape the furnace depths.</p>
+
+        <nav class="menu-nav" aria-label="Primary menu actions">
+          <button id="btn-play-game" class="menu-btn menu-btn-primary" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">&#9654;</span>
+            <span>PLAY GAME</span>
+          </button>
+          <button id="btn-level-select" class="menu-btn" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">&#9881;</span>
+            <span>LEVEL SELECTION</span>
+          </button>
+          <button id="btn-how-to-play" class="menu-btn" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">&#9432;</span>
+            <span>HOW TO PLAY</span>
+          </button>
+          <button id="btn-settings" class="menu-btn" type="button">
+            <span class="menu-btn-icon" aria-hidden="true">&#9874;</span>
+            <span>SETTINGS</span>
+          </button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- Level Selection Screen -->
+    <section id="screen-levels" class="menu-screen is-hidden" aria-label="Level Selection">
+      <div class="menu-panel menu-panel-wide">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">WORKSHOP SECTORS</p>
+            <h2 class="panel-title">Level Selection</h2>
+          </div>
+          <button class="btn btn-brass btn-back" type="button" data-back="main">
+            &#8592; Back
+          </button>
+        </div>
+
+        <p id="level-notice" class="level-notice hidden" role="status"></p>
+        <div id="level-grid" class="level-grid" role="list"></div>
+      </div>
+    </section>
+
+    <!-- How To Play Screen -->
+    <section id="screen-howto" class="menu-screen is-hidden" aria-label="How To Play">
+      <div class="menu-panel menu-panel-wide">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">SURVEYOR FIELD MANUAL</p>
+            <h2 class="panel-title">How To Play</h2>
+          </div>
+          <button class="btn btn-brass btn-back" type="button" data-back="main">
+            &#8592; Back
+          </button>
+        </div>
+
+        <div class="howto-grid">
+          <article class="howto-card">
+            <h3>1. Theodolite</h3>
+            <p>Walk beside a brass Theodolite until its golden calibration ring lights up. Rotate its barrel to set the beam bearing in degrees.</p>
+          </article>
+          <article class="howto-card">
+            <h3>2. Laser Alignment</h3>
+            <p>The ember laser fires in a straight line from the lens. Basalt walls absorb the beam, while angled workshop mirrors reflect it onward.</p>
+          </article>
+          <article class="howto-card">
+            <h3>3. Gear Mechanics</h3>
+            <p>Hold the ember laser onto every brass Receptor Gear until its core charges to 100%. Energizing all gears unlocks the chamber Exit.</p>
+          </article>
+          <article class="howto-card">
+            <h3>4. Thermal Hazards</h3>
+            <p>Watch for active red Steam Vents and pulsing fissures. Touching an active vent singes the surveyor and resets the sector.</p>
+          </article>
+        </div>
+
+        <div class="controls-guide">
+          <h3>Controls — Keyboard &amp; Mouse</h3>
+          <div class="controls-guide-list">
+            <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move Surveyor</div>
+            <div><kbd>Q</kbd> / <kbd>E</kbd> or <kbd>J</kbd> / <kbd>L</kbd> Aim Theodolite</div>
+            <div><strong>Mouse Click / Drag</strong> Aim nearby Theodolite toward cursor</div>
+            <div><kbd>R</kbd> Reset Sector &bull; Touch D-pad on Mobile</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings Screen -->
+    <section id="screen-settings" class="menu-screen is-hidden" aria-label="Settings">
+      <div class="menu-panel menu-panel-medium">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">FORGE CALIBRATION</p>
+            <h2 class="panel-title">Settings</h2>
+          </div>
+          <button class="btn btn-brass btn-back" type="button" data-back="main">
+            &#8592; Back
+          </button>
+        </div>
+
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Sound</span>
+              <span class="setting-desc">Enable or mute workshop audio</span>
+            </div>
+            <button id="btn-sound-toggle" class="toggle-btn is-on" type="button" aria-pressed="true">ON</button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label class="setting-label" for="slider-music-volume">Music Volume</label>
+              <span class="setting-desc">Ambient furnace drone intensity</span>
+            </div>
+            <div class="slider-wrap">
+              <input id="slider-music-volume" class="forge-slider" type="range" min="0" max="100" value="45">
+              <span id="value-music-volume" class="slider-value">45%</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label class="setting-label" for="slider-sfx-volume">Sound Effects Volume</label>
+              <span class="setting-desc">UI clicks, chimes, and hazard cues</span>
+            </div>
+            <div class="slider-wrap">
+              <input id="slider-sfx-volume" class="forge-slider" type="range" min="0" max="100" value="75">
+              <span id="value-sfx-volume" class="slider-value">75%</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Fullscreen</span>
+              <span class="setting-desc">Toggle full-screen workshop view</span>
+            </div>
+            <button id="btn-fullscreen" class="btn btn-brass" type="button" aria-pressed="false">ENTER FULLSCREEN</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Phase 1 Gameplay View (hidden until started from menu) -->
+  <div id="game-shell" class="app-shell is-hidden">
     <header class="hud-bar" aria-label="Game status bar">
       <div class="hud-brand">
         <span class="hud-tag">G1350</span>
@@ -30,6 +185,9 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-game-menu" class="btn btn-slate" type="button" title="Return to Main Menu">
+          Menu
+        </button>
         <button id="btn-reset" class="btn btn-brass" type="button" title="Reset current sector (R)">
           Reset
         </button>
@@ -46,6 +204,7 @@
             <h2 id="overlay-title" class="overlay-title">Level Complete</h2>
             <p id="overlay-message" class="overlay-message"></p>
             <div class="overlay-actions">
+              <button id="btn-overlay-menu" class="btn btn-slate" type="button">Main Menu</button>
               <button id="btn-overlay-action" class="btn btn-ember" type="button">Replay Sector</button>
             </div>
           </div>
@@ -56,7 +215,7 @@
     <footer class="controls-bar">
       <div class="desktop-hints" aria-label="Keyboard controls">
         <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
-        <span><kbd>Q</kbd> / <kbd>E</kbd> Aim Theodolite</span>
+        <span><kbd>Q</kbd> / <kbd>E</kbd> or Drag: Aim Theodolite</span>
         <span><kbd>R</kbd> Reset</span>
       </div>
 
@@ -77,6 +236,7 @@
   </div>
 
   <script defer src="src/utils/geometry.js"></script>
+  <script defer src="src/utils/storage.js"></script>
   <script defer src="src/entities/Player.js"></script>
   <script defer src="src/entities/Laser.js"></script>
   <script defer src="src/entities/Theodolite.js"></script>
@@ -84,8 +244,11 @@
   <script defer src="src/entities/Hazard.js"></script>
   <script defer src="src/levels/level1.js"></script>
   <script defer src="src/levels/levelRegistry.js"></script>
+  <script defer src="src/core/AudioManager.js"></script>
   <script defer src="src/core/Level.js"></script>
   <script defer src="src/core/GameManager.js"></script>
+  <script defer src="src/ui/WorkshopBackground.js"></script>
+  <script defer src="src/ui/MenuManager.js"></script>
   <script defer src="src/main.js"></script>
 </body>
 </html>
