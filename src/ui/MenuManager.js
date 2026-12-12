@@ -24,6 +24,7 @@ window.G1350 = window.G1350 || {};
 
     init() {
       this.audio.updateSettings(this.settings);
+      ns.isReducedMotion = Boolean(this.settings.reducedMotion);
       this.syncSettingsUI();
       this.syncVictoryBadge();
       this.renderLevelCards();
@@ -80,6 +81,17 @@ window.G1350 = window.G1350 || {};
         this.toggleSound();
       });
 
+      if (this.el.masterSlider) {
+        this.el.masterSlider.addEventListener("input", () => {
+          this.settings.masterVolume = Number(this.el.masterSlider.value) / 100;
+          this.commitSettings();
+        });
+        this.el.masterSlider.addEventListener("change", () => {
+          this.audio.unlockAndStartMusic();
+          this.audio.playClick();
+        });
+      }
+
       this.el.musicSlider.addEventListener("input", () => {
         this.settings.musicVolume = Number(this.el.musicSlider.value) / 100;
         this.commitSettings();
@@ -94,6 +106,15 @@ window.G1350 = window.G1350 || {};
         this.audio.unlockAndStartMusic();
         this.audio.playClick();
       });
+
+      if (this.el.toggleReducedMotion) {
+        this.el.toggleReducedMotion.addEventListener("click", () => {
+          this.settings.reducedMotion = !this.settings.reducedMotion;
+          this.commitSettings();
+          this.audio.unlockAndStartMusic();
+          this.audio.playClick();
+        });
+      }
 
       this.el.btnFullscreen.addEventListener("click", () => {
         this.audio.unlockAndStartMusic();
@@ -134,6 +155,7 @@ window.G1350 = window.G1350 || {};
     navigateTo(targetView) {
       if (this.isTransitioning || this.currentView === targetView) return;
       this.isTransitioning = true;
+      this.audio.playMenuNavigate();
 
       const currentScreen = this.getScreenElement(this.currentView);
       const nextScreen = this.getScreenElement(targetView);
@@ -175,6 +197,7 @@ window.G1350 = window.G1350 || {};
         this.el.gameShell.classList.remove("is-hidden");
 
         this.currentView = "game";
+        this.audio.setMusicMood("gameplay");
         this.gameManager.startLevel(levelNumber);
         this.isTransitioning = false;
       }, TRANSITION_MS);
@@ -193,6 +216,7 @@ window.G1350 = window.G1350 || {};
       this.el.gameShell.classList.add("is-hidden");
       this.el.menuRoot.classList.remove("is-hidden");
       this.background.start();
+      this.audio.setMusicMood("menu");
       this.activateScreen(targetScreen);
       this.currentView = targetScreen;
 
@@ -310,6 +334,7 @@ window.G1350 = window.G1350 || {};
     commitSettings() {
       Storage.saveSettings(this.settings);
       this.audio.updateSettings(this.settings);
+      ns.isReducedMotion = Boolean(this.settings.reducedMotion);
       this.syncSettingsUI();
     }
 
@@ -319,12 +344,24 @@ window.G1350 = window.G1350 || {};
       this.el.toggleSound.setAttribute("aria-pressed", String(enabled));
       this.el.toggleSound.classList.toggle("is-on", enabled);
 
+      const masterPct = Math.round((typeof this.settings.masterVolume === "number" ? this.settings.masterVolume : 1) * 100);
       const musicPct = Math.round(this.settings.musicVolume * 100);
       const sfxPct = Math.round(this.settings.sfxVolume * 100);
+      if (this.el.masterSlider && this.el.masterValue) {
+        this.el.masterSlider.value = String(masterPct);
+        this.el.masterValue.textContent = `${masterPct}%`;
+      }
       this.el.musicSlider.value = String(musicPct);
       this.el.musicValue.textContent = `${musicPct}%`;
       this.el.sfxSlider.value = String(sfxPct);
       this.el.sfxValue.textContent = `${sfxPct}%`;
+
+      if (this.el.toggleReducedMotion) {
+        const rm = Boolean(this.settings.reducedMotion);
+        this.el.toggleReducedMotion.textContent = rm ? "ON" : "OFF";
+        this.el.toggleReducedMotion.setAttribute("aria-pressed", String(rm));
+        this.el.toggleReducedMotion.classList.toggle("is-on", rm);
+      }
     }
 
     updateFullscreenButton() {
@@ -359,11 +396,12 @@ window.G1350 = window.G1350 || {};
       if (levelNumber === LevelRegistry.TOTAL_PLANNED_LEVELS) {
         this.progress = Storage.markGameVictory(levelNumber, stats);
         this.syncVictoryBadge();
+        this.audio.setMusicMood("victory");
         this.audio.playVictoryFanfare();
         return;
       }
       this.progress = Storage.markLevelCompleted(levelNumber, LevelRegistry.TOTAL_PLANNED_LEVELS, stats);
-      this.audio.playUnlockChime();
+      this.audio.playLevelComplete();
     }
 
     handleHazardHit() {

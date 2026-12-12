@@ -130,6 +130,17 @@
 
           <div class="setting-row">
             <div class="setting-info">
+              <label class="setting-label" for="slider-master-volume">Master Volume</label>
+              <span class="setting-desc">Overall forge music &amp; sound effects level</span>
+            </div>
+            <div class="slider-wrap">
+              <input id="slider-master-volume" class="forge-slider" type="range" min="0" max="100" value="100">
+              <span id="value-master-volume" class="slider-value">100%</span>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
               <label class="setting-label" for="slider-music-volume">Music Volume</label>
               <span class="setting-desc">Ambient furnace drone intensity</span>
             </div>
@@ -148,6 +159,14 @@
               <input id="slider-sfx-volume" class="forge-slider" type="range" min="0" max="100" value="75">
               <span id="value-sfx-volume" class="slider-value">75%</span>
             </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Reduced Motion</span>
+              <span class="setting-desc">Minimize ambient sparks and intense screen flashes</span>
+            </div>
+            <button id="btn-reduced-motion" class="toggle-btn" type="button" aria-pressed="false">OFF</button>
           </div>
 
           <div class="setting-row">

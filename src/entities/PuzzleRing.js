@@ -42,6 +42,7 @@ window.G1350 = window.G1350 || {};
       this.isAligned = false;
       this.isLatched = false;
       this.glowIntensity = 0;
+      this.alignFlash = 0;
     }
 
     reset() {
@@ -51,9 +52,14 @@ window.G1350 = window.G1350 || {};
       this.isAligned = false;
       this.isLatched = false;
       this.glowIntensity = 0;
+      this.alignFlash = 0;
     }
 
     update(dt, sourceGear) {
+      const wasAligned = this.isAligned;
+      if (this.alignFlash > 0) {
+        this.alignFlash = Math.max(0, this.alignFlash - dt * 2.2);
+      }
       if (this.latchOnAligned && this.isLatched) {
         this.angle = this.targetAngle;
         this.angularVelocity = 0;
@@ -76,6 +82,9 @@ window.G1350 = window.G1350 || {};
       this.angle += this.angularVelocity * dt;
       const diff = Math.abs(Geometry.shortestAngleDiff(this.angle, this.targetAngle));
       this.isAligned = diff <= this.toleranceRad;
+      if (!wasAligned && this.isAligned) {
+        this.alignFlash = 1;
+      }
 
       if (this.latchOnAligned && this.isAligned && this.isReceivingMomentum) {
         this.isLatched = true;
@@ -90,6 +99,16 @@ window.G1350 = window.G1350 || {};
     render(ctx, elapsedTime = 0) {
       ctx.save();
       ctx.translate(this.x, this.y);
+
+      // Calibration alignment lock flash wave
+      if (this.alignFlash > 0.02) {
+        const flashR = this.radius + 6 + (1 - this.alignFlash) * 18;
+        ctx.strokeStyle = `rgba(125, 255, 179, ${this.alignFlash * 0.9})`;
+        ctx.lineWidth = 2.8 * this.alignFlash;
+        ctx.beginPath();
+        ctx.arc(0, 0, flashR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Calibration target marker on the outer fixed bezel
       const tx = Math.cos(this.targetAngle) * (this.radius + 7);

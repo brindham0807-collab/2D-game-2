@@ -96,8 +96,9 @@ window.G1350 = window.G1350 || {};
     }
 
     loop(timestamp) {
-      const dt = Math.min((timestamp - this.lastTimestamp) / 1000, 0.05);
+      const rawDt = Math.min((timestamp - this.lastTimestamp) / 1000, 0.05);
       this.lastTimestamp = timestamp;
+      const dt = ns.isReducedMotion ? rawDt * 0.2 : rawDt;
       this.elapsed += dt;
 
       this.update(dt);

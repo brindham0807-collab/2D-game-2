@@ -59,6 +59,7 @@ window.G1350 = window.G1350 || {};
       this.isBlocked = false;
       this.isMissingTarget = false;
       this.alignmentGlow = 0;
+      this.alignSnapPulse = 0;
       this.activationPulse = 0;
 
       this.aimBeam = new Laser({ maxBounces: 6, color: "#ff9f43" });
@@ -106,6 +107,7 @@ window.G1350 = window.G1350 || {};
       this.isBlocked = false;
       this.isMissingTarget = false;
       this.alignmentGlow = 0;
+      this.alignSnapPulse = 0;
       this.activationPulse = 0;
     }
 
@@ -235,8 +237,15 @@ window.G1350 = window.G1350 || {};
       }
 
       // Alignment requires an unobstructed traced ray hitting a receiver or optical gear
+      const wasAligned = this.isAligned;
       const hitsTarget = this.aimBeam.hitReceivers.size > 0 || this.aimBeam.hitGears.size > 0 || extraAimHit;
       this.isAligned = hitsTarget;
+      if (!wasAligned && this.isAligned) {
+        this.alignSnapPulse = 1;
+      }
+      if (this.alignSnapPulse > 0) {
+        this.alignSnapPulse = Math.max(0, this.alignSnapPulse - dt * 2.8);
+      }
 
       const activeHitsTarget = this.laser.hitReceivers.size > 0 || this.laser.hitGears.size > 0 || extraActiveHit;
       const tp = this.laser.terminalPoint;
@@ -377,6 +386,16 @@ window.G1350 = window.G1350 || {};
         ctx.stroke();
       }
 
+      // Alignment lock pulse ring when reaching target bearing
+      if (this.alignSnapPulse > 0.02) {
+        const lockR = this.radius + (1 - this.alignSnapPulse) * 18;
+        ctx.strokeStyle = `rgba(125, 255, 179, ${this.alignSnapPulse * 0.85})`;
+        ctx.lineWidth = 2.6 * this.alignSnapPulse;
+        ctx.beginPath();
+        ctx.arc(0, 0, lockR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Outer graduated vernier ring
       ctx.fillStyle = "#1c2029";
       ctx.strokeStyle = this.isAligned ? "#7dffb3" : this.isActivated ? "#ff9843" : "#d49b4b";
@@ -416,7 +435,9 @@ window.G1350 = window.G1350 || {};
       ctx.fillStyle = barrelGrad;
       ctx.fillRect(-8, -6.5, this.radius + 14, 13);
 
-      // Side elevation wheel detail
+      // Side elevation wheel detail (spins mechanically with barrel angle)
+      ctx.save();
+      ctx.rotate(this.angle * 3);
       ctx.fillStyle = "#343b4a";
       ctx.strokeStyle = "#d49b4b";
       ctx.lineWidth = 1.5;
@@ -424,6 +445,15 @@ window.G1350 = window.G1350 || {};
       ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 203, 119, 0.7)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(6, 0);
+      ctx.moveTo(0, -6);
+      ctx.lineTo(0, 6);
+      ctx.stroke();
+      ctx.restore();
 
       // Objective focusing lens & directional aiming chevron
       const lensPulse = this.isActivated ? 0.85 + Math.sin(elapsedTime * 10) * 0.15 : 0.7;

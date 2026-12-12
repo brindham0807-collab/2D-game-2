@@ -107,28 +107,56 @@
         if (menuManager) menuManager.handleHazardHit();
       },
       onMechanismActivate: (result) => {
-        audioManager.unlockAndStartMusic();
+        audioManager.unlockAndStartMusic("gameplay");
+        audioManager.playLaserActivate(result.activated);
         if (result.activated && result.isAligned) {
           audioManager.playUnlockChime();
-        } else {
-          audioManager.playClick();
         }
       },
       onReceiverActivate: () => {
-        audioManager.unlockAndStartMusic();
+        audioManager.unlockAndStartMusic("gameplay");
         audioManager.playReceiverActivate();
       },
       onGearEngage: () => {
-        audioManager.unlockAndStartMusic();
+        audioManager.unlockAndStartMusic("gameplay");
         audioManager.playGearEngage();
       },
       onStageComplete: () => {
-        audioManager.unlockAndStartMusic();
+        audioManager.unlockAndStartMusic("gameplay");
         audioManager.playStageComplete();
       },
       onCoreUnstable: () => {
-        audioManager.unlockAndStartMusic();
+        audioManager.unlockAndStartMusic("gameplay");
         audioManager.playCoreUnstable();
+      },
+      onRotateTick: () => {
+        audioManager.playTheodoliteRotate();
+      },
+      onGearSpin: () => {
+        audioManager.playGearTurn();
+      },
+      onGearSync: () => {
+        audioManager.playGearSync();
+      },
+      onMirrorReflect: () => {
+        audioManager.playMirrorReflect();
+      },
+      onHazardWarning: () => {
+        audioManager.playHazardWarning();
+      },
+      onPuzzleFail: () => {
+        audioManager.playPuzzleFail();
+      },
+      onCoreActivationStart: () => {
+        audioManager.unlockAndStartMusic("gameplay");
+        audioManager.playCoreActivation();
+      },
+      onPauseStateChange: (paused) => {
+        if (paused) audioManager.pauseMusic();
+        else audioManager.resumeMusic();
+      },
+      onVictoryShown: () => {
+        audioManager.setMusicMood("victory");
       },
       onSoundToggle: () => {
         if (menuManager) menuManager.toggleSound();
@@ -158,10 +186,13 @@
         levelGrid: document.getElementById("level-grid"),
         levelNotice: document.getElementById("level-notice"),
         toggleSound: document.getElementById("btn-sound-toggle"),
+        masterSlider: document.getElementById("slider-master-volume"),
+        masterValue: document.getElementById("value-master-volume"),
         musicSlider: document.getElementById("slider-music-volume"),
         musicValue: document.getElementById("value-music-volume"),
         sfxSlider: document.getElementById("slider-sfx-volume"),
         sfxValue: document.getElementById("value-sfx-volume"),
+        toggleReducedMotion: document.getElementById("btn-reduced-motion"),
         btnFullscreen: document.getElementById("btn-fullscreen"),
         victoryBadge: document.getElementById("menu-victory-badge"),
         btnGameMenu: document.getElementById("btn-game-menu"),

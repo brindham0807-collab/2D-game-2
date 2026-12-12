@@ -12,7 +12,14 @@ window.G1350 = window.G1350 || {};
       onReceiverActivate = null,
       onGearEngage = null,
       onStageComplete = null,
-      onCoreUnstable = null
+      onCoreUnstable = null,
+      onRotateTick = null,
+      onGearSpin = null,
+      onGearSync = null,
+      onMirrorReflect = null,
+      onHazardWarning = null,
+      onPuzzleFail = null,
+      onCoreActivationStart = null
     } = {}) {
       this.config = config;
       this.id = config.id;
@@ -29,6 +36,13 @@ window.G1350 = window.G1350 || {};
       this.onReceiverActivate = onReceiverActivate;
       this.onStageComplete = onStageComplete;
       this.onCoreUnstable = onCoreUnstable;
+      this.onRotateTick = onRotateTick;
+      this.onGearSpin = onGearSpin;
+      this.onGearSync = onGearSync;
+      this.onMirrorReflect = onMirrorReflect;
+      this.onHazardWarning = onHazardWarning;
+      this.onPuzzleFail = onPuzzleFail;
+      this.onCoreActivationStart = onCoreActivationStart;
       this.selectedMirrorIndex = -1;
 
       this.player = new Player(config.playerSpawn);
@@ -302,6 +316,9 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < this.theodolites.length; i += 1) {
         const theo = this.theodolites[i];
         theo.update(dt, this.player, theoInput, traceContext);
+        if (Math.abs(theo.angularVelocity) > 0.25 && typeof this.onRotateTick === "function") {
+          this.onRotateTick();
+        }
         theo.laser.hitReceivers.forEach((rec) => {
           receiverHitCounts.set(rec, (receiverHitCounts.get(rec) || 0) + 1);
         });
@@ -341,6 +358,9 @@ window.G1350 = window.G1350 || {};
         const m = this.mirrors[i];
         m.isSelected = i === this.selectedMirrorIndex;
         m.update(dt, m.isSelected ? mirrorSpin : 0, hitMirrorsSet.has(m));
+        if (m.justReflected && typeof this.onMirrorReflect === "function") {
+          this.onMirrorReflect(m);
+        }
       }
 
       let allRingsAlignedNow = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
@@ -376,6 +396,7 @@ window.G1350 = window.G1350 || {};
           rec.triggerWrongOrderWarning();
           if (freshWarning) {
             this.stageMistakeCount += 1;
+            if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
             const activeStage = this.stages[this.currentStageIndex];
             this.setFeedback(
               activeStage
@@ -396,6 +417,7 @@ window.G1350 = window.G1350 || {};
             rec.triggerWrongOrderWarning();
             if (freshWarning) {
               this.sequenceMistakeCount += 1;
+              if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
               const expectedRec = this.receivers.find((r) => r.id === expectedSeqId);
               this.setFeedback(
                 `Wrong sequence order! Activate #${this.sequenceIndex + 1}${expectedRec ? ` (${expectedRec.label})` : ""} next.`,
@@ -533,8 +555,13 @@ window.G1350 = window.G1350 || {};
       this.updateStageProgression();
 
       let energizedCount = 0;
+      let anyGearSpinningNow = false;
       for (let i = 0; i < this.gears.length; i += 1) {
         if (this.gears[i].isEnergized) energizedCount += 1;
+        if (Math.abs(this.gears[i].angularVelocity) > 0.25) anyGearSpinningNow = true;
+      }
+      if (anyGearSpinningNow && !this.isFinalCoreActivating && typeof this.onGearSpin === "function") {
+        this.onGearSpin();
       }
 
       const allReceiversActive = this.receivers.length === 0 || activeReceiversCount === this.receivers.length;
@@ -544,6 +571,7 @@ window.G1350 = window.G1350 || {};
       const allStagesComplete = this.stages.length === 0 || this.currentStageIndex >= this.stages.length;
       if (allRingsAligned && !this.wasAllRingsAligned && this.puzzleRings.length > 0) {
         this.wasAllRingsAligned = true;
+        if (typeof this.onGearSync === "function") this.onGearSync();
         this.setFeedback("Puzzle Rings synchronized! Main Forge Receiver unlocked.", "success", 2.6);
       }
       const hasObjectives = this.receivers.length > 0 || this.gears.length > 0 || this.puzzleRings.length > 0;
@@ -558,6 +586,7 @@ window.G1350 = window.G1350 || {};
           this.isFinalCoreActivating = true;
           this.coreShockwaveRadius = 36;
           this.spawnVictorySparks(480, 270, 48);
+          if (typeof this.onCoreActivationStart === "function") this.onCoreActivationStart();
           this.setFeedback("THE EMBER CORE IS RESTORED! Stabilizing chamber clockwork...", "success", 3.5);
         }
       }
@@ -789,6 +818,10 @@ window.G1350 = window.G1350 || {};
             }
           }
         }
+
+        if ((hazard.isAboutToMove || hazard.isApproachingCritical) && typeof this.onHazardWarning === "function") {
+          this.onHazardWarning(hazard);
+        }
       }
     }
 
@@ -842,6 +875,7 @@ window.G1350 = window.G1350 || {};
           hazard.triggerCollisionEffect();
           this.collisionRecoveryTimer = 1.5;
           this.collisionCount += 1;
+          if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
           const stageLabel = activeStage ? activeStage.name : "Stage";
           this.setFeedback(
             resetAny

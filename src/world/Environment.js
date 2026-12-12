@@ -94,14 +94,15 @@ window.G1350 = window.G1350 || {};
     }
 
     update(dt) {
-      this.elapsed += dt;
+      const motionScale = ns.isReducedMotion ? 0.25 : 1;
+      this.elapsed += dt * motionScale;
 
       for (let i = 0; i < this.embers.length; i += 1) {
         const e = this.embers[i];
-        e.life += dt;
-        e.phase += dt * 3;
-        e.x += (e.vx + Math.sin(e.phase) * 10) * dt;
-        e.y += e.vy * dt;
+        e.life += dt * motionScale;
+        e.phase += dt * 3 * motionScale;
+        e.x += (e.vx + Math.sin(e.phase) * 10) * dt * motionScale;
+        e.y += e.vy * dt * motionScale;
         if (e.life >= e.maxLife) {
           this.embers[i] = this.createEmber(false);
         }
@@ -109,10 +110,10 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < this.smoke.length; i += 1) {
         const s = this.smoke[i];
-        s.life += dt;
-        s.x += (s.vx + Math.sin(this.elapsed + i) * 5) * dt;
-        s.y += s.vy * dt;
-        s.radius += dt * 5;
+        s.life += dt * motionScale;
+        s.x += (s.vx + Math.sin(this.elapsed + i) * 5) * dt * motionScale;
+        s.y += s.vy * dt * motionScale;
+        s.radius += dt * 5 * motionScale;
         if (s.life >= s.maxLife) {
           this.smoke[i] = this.createSmoke(false);
         }

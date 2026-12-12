@@ -44,6 +44,7 @@ window.G1350 = window.G1350 || {};
       this.isSelected = false;
       this.isHit = false;
       this.hitPulse = 0;
+      this.reflectionFlash = 0;
 
       this.x1 = x;
       this.y1 = y;
@@ -61,6 +62,7 @@ window.G1350 = window.G1350 || {};
       this.isHit = false;
       this.isStageTargetAligned = false;
       this.hitPulse = 0;
+      this.reflectionFlash = 0;
       this.syncEndpoints();
     }
 
@@ -116,7 +118,15 @@ window.G1350 = window.G1350 || {};
     }
 
     update(dt, spinInput = 0, isHit = false) {
+      const wasHit = this.isHit;
       this.isHit = isHit;
+      this.justReflected = !wasHit && isHit;
+      if (this.justReflected) {
+        this.reflectionFlash = 1;
+      }
+      if (this.reflectionFlash > 0) {
+        this.reflectionFlash = Math.max(0, this.reflectionFlash - dt * 3.2);
+      }
       if (!this.locked && spinInput !== 0) {
         this.targetAngle += spinInput * this.rotationSpeed * dt;
         if (this.hasLimits) {
@@ -151,7 +161,15 @@ window.G1350 = window.G1350 || {};
         ctx.setLineDash([]);
       }
 
-      // Reflection aura when struck by laser
+      // Reflection aura & crisp flash ripple when struck by laser
+      if (this.reflectionFlash > 0.02 && !ns.isReducedMotion) {
+        const flashR = this.length * (0.45 + (1 - this.reflectionFlash) * 0.45);
+        ctx.strokeStyle = `rgba(180, 248, 255, ${this.reflectionFlash * 0.85})`;
+        ctx.lineWidth = 2.4 * this.reflectionFlash;
+        ctx.beginPath();
+        ctx.arc(0, 0, flashR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (this.hitPulse > 0.04) {
         const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, this.length * 0.6);
         grad.addColorStop(0, `rgba(170, 240, 255, ${0.38 * this.hitPulse})`);
@@ -187,13 +205,17 @@ window.G1350 = window.G1350 || {};
       ctx.lineTo(half, 0);
       ctx.stroke();
 
-      // Polished reflective optical crystal blade
+      // Polished reflective optical crystal blade with subtle glowing edges
+      ctx.save();
+      ctx.shadowColor = this.isHit ? "#ffffff" : "#67d7e8";
+      ctx.shadowBlur = this.isHit ? 10 : 5;
       ctx.strokeStyle = this.isHit ? "#ffffff" : "#9de0ea";
       ctx.lineWidth = 3.8;
       ctx.beginPath();
       ctx.moveTo(-half + 2, 0);
       ctx.lineTo(half - 2, 0);
       ctx.stroke();
+      ctx.restore();
 
       // Orientation normal ticks on both sides to communicate tilt clearly
       ctx.strokeStyle = "rgba(255, 203, 119, 0.7)";

@@ -36,6 +36,15 @@ window.G1350 = window.G1350 || {};
       onGearEngage = null,
       onStageComplete = null,
       onCoreUnstable = null,
+      onRotateTick = null,
+      onGearSpin = null,
+      onGearSync = null,
+      onMirrorReflect = null,
+      onHazardWarning = null,
+      onPuzzleFail = null,
+      onCoreActivationStart = null,
+      onPauseStateChange = null,
+      onVictoryShown = null,
       onSoundToggle = null,
       onReturnToMenu = null,
       onContinueToLevels = null,
@@ -56,6 +65,15 @@ window.G1350 = window.G1350 || {};
       this.onGearEngage = onGearEngage;
       this.onStageComplete = onStageComplete;
       this.onCoreUnstable = onCoreUnstable;
+      this.onRotateTick = onRotateTick;
+      this.onGearSpin = onGearSpin;
+      this.onGearSync = onGearSync;
+      this.onMirrorReflect = onMirrorReflect;
+      this.onHazardWarning = onHazardWarning;
+      this.onPuzzleFail = onPuzzleFail;
+      this.onCoreActivationStart = onCoreActivationStart;
+      this.onPauseStateChange = onPauseStateChange;
+      this.onVictoryShown = onVictoryShown;
       this.onSoundToggle = onSoundToggle;
       this.onReturnToMenu = onReturnToMenu;
       this.onContinueToLevels = onContinueToLevels;
@@ -135,6 +153,9 @@ window.G1350 = window.G1350 || {};
         this.hudManager.hideHintModal();
         this.hudManager.showPauseModal(this.level.getHudTelemetry());
       }
+      if (typeof this.onPauseStateChange === "function") {
+        this.onPauseStateChange(true);
+      }
       this.syncHud();
     }
 
@@ -146,6 +167,9 @@ window.G1350 = window.G1350 || {};
       if (this.hudManager) {
         this.hudManager.hidePauseModal();
         this.hudManager.hideHintModal();
+      }
+      if (typeof this.onPauseStateChange === "function") {
+        this.onPauseStateChange(false);
       }
       this.syncHud();
     }
@@ -171,6 +195,9 @@ window.G1350 = window.G1350 || {};
         this.hudManager.hidePauseModal();
         this.hudManager.showHintModal(this.level.getHudTelemetry());
       }
+      if (typeof this.onPauseStateChange === "function") {
+        this.onPauseStateChange(true);
+      }
       this.syncHud();
     }
 
@@ -183,6 +210,9 @@ window.G1350 = window.G1350 || {};
         if (this.isPaused) {
           this.hudManager.showPauseModal(this.level ? this.level.getHudTelemetry() : null);
         }
+      }
+      if (!this.isPaused && typeof this.onPauseStateChange === "function") {
+        this.onPauseStateChange(false);
       }
       this.syncHud();
     }
@@ -223,6 +253,27 @@ window.G1350 = window.G1350 || {};
           if (typeof this.onCoreUnstable === "function") {
             this.onCoreUnstable(stage);
           }
+        },
+        onRotateTick: () => {
+          if (typeof this.onRotateTick === "function") this.onRotateTick();
+        },
+        onGearSpin: () => {
+          if (typeof this.onGearSpin === "function") this.onGearSpin();
+        },
+        onGearSync: () => {
+          if (typeof this.onGearSync === "function") this.onGearSync();
+        },
+        onMirrorReflect: (mirror) => {
+          if (typeof this.onMirrorReflect === "function") this.onMirrorReflect(mirror);
+        },
+        onHazardWarning: (hazard) => {
+          if (typeof this.onHazardWarning === "function") this.onHazardWarning(hazard);
+        },
+        onPuzzleFail: () => {
+          if (typeof this.onPuzzleFail === "function") this.onPuzzleFail();
+        },
+        onCoreActivationStart: () => {
+          if (typeof this.onCoreActivationStart === "function") this.onCoreActivationStart();
         }
       });
       this.overlayShownForStatus = null;
@@ -684,6 +735,9 @@ window.G1350 = window.G1350 || {};
       }
 
       this.victoryOverlay.root.classList.remove("hidden");
+      if (typeof this.onVictoryShown === "function") {
+        this.onVictoryShown();
+      }
     }
 
     hideOverlay() {

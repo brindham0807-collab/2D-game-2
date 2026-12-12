@@ -7,8 +7,10 @@ window.G1350 = window.G1350 || {};
 
   const DEFAULT_SETTINGS = {
     soundEnabled: true,
+    masterVolume: 1.0,
     musicVolume: 0.45,
-    sfxVolume: 0.75
+    sfxVolume: 0.75,
+    reducedMotion: false
   };
 
   const DEFAULT_PROGRESS = {
@@ -31,8 +33,10 @@ window.G1350 = window.G1350 || {};
         const parsed = JSON.parse(raw);
         return {
           soundEnabled: typeof parsed.soundEnabled === "boolean" ? parsed.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
+          masterVolume: typeof parsed.masterVolume === "number" ? Math.max(0, Math.min(1, parsed.masterVolume)) : DEFAULT_SETTINGS.masterVolume,
           musicVolume: typeof parsed.musicVolume === "number" ? Math.max(0, Math.min(1, parsed.musicVolume)) : DEFAULT_SETTINGS.musicVolume,
-          sfxVolume: typeof parsed.sfxVolume === "number" ? Math.max(0, Math.min(1, parsed.sfxVolume)) : DEFAULT_SETTINGS.sfxVolume
+          sfxVolume: typeof parsed.sfxVolume === "number" ? Math.max(0, Math.min(1, parsed.sfxVolume)) : DEFAULT_SETTINGS.sfxVolume,
+          reducedMotion: typeof parsed.reducedMotion === "boolean" ? parsed.reducedMotion : DEFAULT_SETTINGS.reducedMotion
         };
       } catch (_err) {
         return { ...DEFAULT_SETTINGS };

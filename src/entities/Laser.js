@@ -271,9 +271,9 @@ window.G1350 = window.G1350 || {};
      * and impact sparks at the beam's terminal point.
      */
     updateParticles(dt, isActive = true) {
-      if (isActive && this.segments.length > 0) {
+      if (isActive && this.segments.length > 0 && !ns.isReducedMotion) {
         this.particleSpawnTimer -= dt;
-        if (this.particleSpawnTimer <= 0) {
+        if (this.particleSpawnTimer <= 0 && this.beamParticles.length < 48) {
           this.particleSpawnTimer = 0.045;
           const seg = this.segments[Math.floor(Math.random() * this.segments.length)];
           if (seg && seg.length > 18) {
@@ -298,7 +298,7 @@ window.G1350 = window.G1350 || {};
 
         if (this.terminalPoint && this.terminalPoint.kind !== "limit") {
           this.impactSparkTimer -= dt;
-          if (this.impactSparkTimer <= 0) {
+          if (this.impactSparkTimer <= 0 && this.impactSparks.length < 36) {
             const isReceiverHit = this.terminalPoint.kind === "receiver" || this.terminalPoint.kind === "gear";
             this.impactSparkTimer = isReceiverHit ? 0.09 : 0.075;
             const baseAngle = Math.atan2(this.terminalPoint.ny || 0, this.terminalPoint.nx || -1);
@@ -368,12 +368,14 @@ window.G1350 = window.G1350 || {};
       this.strokePath(ctx);
 
       // 3. Animated amber energy pulse flowing along the beam direction
-      ctx.strokeStyle = "rgba(255, 198, 92, 0.85)";
-      ctx.lineWidth = 3.4;
-      ctx.setLineDash([14, 18]);
-      ctx.lineDashOffset = -elapsedTime * 190;
-      this.strokePath(ctx);
-      ctx.setLineDash([]);
+      if (!ns.isReducedMotion) {
+        ctx.strokeStyle = "rgba(255, 198, 92, 0.85)";
+        ctx.lineWidth = 3.4;
+        ctx.setLineDash([14, 18]);
+        ctx.lineDashOffset = -elapsedTime * 190;
+        this.strokePath(ctx);
+        ctx.setLineDash([]);
+      }
 
       // 4. Inner white-amber core filament
       ctx.strokeStyle = "#fff3cf";
@@ -409,12 +411,29 @@ window.G1350 = window.G1350 || {};
         ctx.arc(x, y, flareRadius * 2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Subtle deflection ring when blocked by a wall or obstacle
-        if (!isHit && (kind === "wall" || kind === "obstacle" || kind === "hazard")) {
-          ctx.strokeStyle = "rgba(255, 134, 72, 0.55)";
-          ctx.lineWidth = 1.4;
+        // Visual pulse on receiver hit vs distinct deflection/scatter effect when blocked
+        if (isHit) {
+          const hitPulseR = 9 + Math.abs(Math.sin(elapsedTime * 7)) * 10;
+          ctx.strokeStyle = "rgba(255, 224, 130, 0.68)";
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.arc(x, y, 6 + Math.sin(elapsedTime * 10) * 1.5, 0, Math.PI * 2);
+          ctx.arc(x, y, hitPulseR, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (kind === "wall" || kind === "obstacle" || kind === "hazard") {
+          const blockR = 6.5 + Math.sin(elapsedTime * 11) * 2;
+          ctx.strokeStyle = kind === "hazard" ? "rgba(255, 84, 72, 0.86)" : "rgba(255, 118, 64, 0.72)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(x, y, blockR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "rgba(255, 148, 86, 0.55)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(x - 5, y - 5);
+          ctx.lineTo(x + 5, y + 5);
+          ctx.moveTo(x + 5, y - 5);
+          ctx.lineTo(x - 5, y + 5);
           ctx.stroke();
         }
       }
