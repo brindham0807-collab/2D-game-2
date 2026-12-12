@@ -22,13 +22,15 @@ window.G1350 = window.G1350 || {};
     }
 
     seedParticles() {
+      const emberCount = this.theme.emberCount || 34;
       this.embers = [];
-      for (let i = 0; i < 34; i += 1) {
+      for (let i = 0; i < emberCount; i += 1) {
         this.embers.push(this.createEmber(true));
       }
 
+      const smokeCount = this.theme.smokeCount || 14;
       this.smoke = [];
-      for (let i = 0; i < 14; i += 1) {
+      for (let i = 0; i < smokeCount; i += 1) {
         this.smoke.push(this.createSmoke(true));
       }
     }
@@ -39,10 +41,17 @@ window.G1350 = window.G1350 || {};
       let originX = this.bounds.width * (0.2 + Math.random() * 0.6);
       let originY = this.bounds.height * (0.3 + Math.random() * 0.6);
 
-      if (furnaces.length > 0 && Math.random() < 0.6) {
+      if (furnaces.length > 0 && Math.random() < 0.68) {
         const f = furnaces[Math.floor(Math.random() * furnaces.length)];
-        originX = f.x + (Math.random() - 0.5) * (f.width * 0.7);
-        originY = f.y + f.height * 0.7;
+        if (f.orientation === "center") {
+          const angle = Math.random() * Math.PI * 2;
+          const dist = Math.random() * (f.width * 0.36);
+          originX = f.x + Math.cos(angle) * dist;
+          originY = f.y + Math.sin(angle) * dist;
+        } else {
+          originX = f.x + (Math.random() - 0.5) * (f.width * 0.7);
+          originY = f.y + f.height * 0.7;
+        }
       } else if (chasms.length > 0) {
         const c = chasms[Math.floor(Math.random() * chasms.length)];
         originX = c.x + Math.random() * c.width;
@@ -52,27 +61,30 @@ window.G1350 = window.G1350 || {};
       return {
         x: originX,
         y: originY,
-        vx: (Math.random() - 0.5) * 18,
-        vy: -(16 + Math.random() * 28),
-        size: 1.2 + Math.random() * 2.1,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -(18 + Math.random() * 34),
+        size: 1.2 + Math.random() * 2.3,
         life: randomLife ? Math.random() * 2.6 : 0,
-        maxLife: 2.0 + Math.random() * 1.8,
+        maxLife: 1.9 + Math.random() * 1.9,
         phase: Math.random() * Math.PI * 2,
-        color: Math.random() > 0.35 ? "#ff7b2e" : "#ffcb5c"
+        color: Math.random() > 0.45 ? "#ff5e28" : Math.random() > 0.3 ? "#ff8c2e" : "#ffcb5c"
       };
     }
 
     createSmoke(randomLife = false) {
       const furnaces = this.theme.furnaces || [];
-      const f = furnaces[0] || { x: 150, y: 72, width: 100 };
+      const f = furnaces.length > 0
+        ? furnaces[Math.floor(Math.random() * furnaces.length)]
+        : { x: 150, y: 72, width: 100 };
+      const isCenter = f.orientation === "center";
       return {
-        x: f.x + (Math.random() - 0.5) * (f.width * 0.5),
-        y: f.y + 18,
-        vx: (Math.random() - 0.5) * 10,
-        vy: -(12 + Math.random() * 14),
-        radius: 10 + Math.random() * 14,
+        x: f.x + (Math.random() - 0.5) * (f.width * 0.45),
+        y: isCenter ? f.y + (Math.random() - 0.5) * (f.height * 0.3) : f.y + 18,
+        vx: (Math.random() - 0.5) * 12,
+        vy: -(13 + Math.random() * 16),
+        radius: 10 + Math.random() * 15,
         life: randomLife ? Math.random() * 3.0 : 0,
-        maxLife: 2.6 + Math.random() * 1.5
+        maxLife: 2.5 + Math.random() * 1.6
       };
     }
 
@@ -540,6 +552,10 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < furnaces.length; i += 1) {
         const f = furnaces[i];
+        if (f.orientation === "center") {
+          this.renderCentralFurnace(ctx, f, flicker);
+          continue;
+        }
         const left = f.x - f.width / 2;
         const top = f.y;
 
@@ -614,6 +630,102 @@ window.G1350 = window.G1350 || {};
 
         ctx.restore();
       }
+    }
+
+    renderCentralFurnace(ctx, f, flicker) {
+      const outerR = Math.max(f.width, f.height) * 0.5;
+      const fireR = outerR * 0.72;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+
+      // Wide ambient inferno glow radiating over surrounding chasm & walkways
+      const auraR = outerR * 2.4;
+      const aura = ctx.createRadialGradient(0, 0, fireR * 0.3, 0, 0, auraR);
+      aura.addColorStop(0, `rgba(255, 118, 34, ${0.52 * flicker})`);
+      aura.addColorStop(0.42, `rgba(218, 52, 16, ${0.26 * flicker})`);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cast stone shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+      ctx.beginPath();
+      ctx.arc(4, 6, outerR + 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Heavy cast-iron & basalt crucible casing
+      const shellGrad = ctx.createRadialGradient(-outerR * 0.25, -outerR * 0.25, 8, 0, 0, outerR);
+      shellGrad.addColorStop(0, "#3b3235");
+      shellGrad.addColorStop(0.75, "#231e24");
+      shellGrad.addColorStop(1, "#141216");
+      ctx.fillStyle = shellGrad;
+      ctx.strokeStyle = "#c87b36";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Outer bronze bolt ring
+      ctx.fillStyle = "#e09a48";
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * (outerR - 7), Math.sin(a) * (outerR - 7), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Roaring molten pit inside central cauldron
+      const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, fireR);
+      coreGrad.addColorStop(0, `rgba(255, 246, 188, ${0.98 * flicker})`);
+      coreGrad.addColorStop(0.45, `rgba(255, 134, 34, ${0.96 * flicker})`);
+      coreGrad.addColorStop(0.78, "rgba(218, 42, 14, 0.94)");
+      coreGrad.addColorStop(1, "rgba(68, 12, 8, 0.96)");
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, fireR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swirling orange & red flame tongues inside cauldron
+      for (let k = 0; k < 7; k += 1) {
+        const baseA = (k * Math.PI * 2) / 7 + this.elapsed * 0.85;
+        const wave = Math.sin(this.elapsed * 10 + k * 1.9);
+        const tipR = fireR * (0.45 + Math.abs(wave) * 0.42);
+        ctx.fillStyle = k % 2 === 0 ? "rgba(255, 212, 92, 0.78)" : "rgba(255, 76, 26, 0.8)";
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(baseA - 0.3) * (fireR * 0.86), Math.sin(baseA - 0.3) * (fireR * 0.86));
+        ctx.quadraticCurveTo(
+          Math.cos(baseA + wave * 0.15) * (tipR * 0.35),
+          Math.sin(baseA + wave * 0.15) * (tipR * 0.35),
+          Math.cos(baseA + 0.3) * (fireR * 0.86),
+          Math.sin(baseA + 0.3) * (fireR * 0.86)
+        );
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Heavy iron containment grate over central furnace
+      ctx.strokeStyle = "#19151a";
+      ctx.lineWidth = 3.5;
+      for (let i = -1; i <= 1; i += 2) {
+        const off = i * fireR * 0.36;
+        ctx.beginPath();
+        ctx.moveTo(-fireR * 0.85, off);
+        ctx.lineTo(fireR * 0.85, off);
+        ctx.moveTo(off, -fireR * 0.85);
+        ctx.lineTo(off, fireR * 0.85);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#8a5c32";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, fireR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.restore();
     }
 
     renderProps(ctx, props) {

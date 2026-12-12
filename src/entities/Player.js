@@ -81,7 +81,13 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < solidObstacles.length; i += 1) {
         const obs = solidObstacles[i];
-        Geometry.resolveCircleObstacle(this, obs.x, obs.y, obs.radius);
+        if (typeof obs.resolveCircleCollision === "function") {
+          obs.resolveCircleCollision(this);
+        } else if (typeof obs.radius === "number") {
+          Geometry.resolveCircleObstacle(this, obs.x, obs.y, obs.radius);
+        } else if (typeof obs.width === "number" && typeof obs.height === "number") {
+          Geometry.resolveCircleRect(this, obs);
+        }
       }
     }
 

@@ -165,43 +165,64 @@ window.G1350 = window.G1350 || {};
 
     4: {
       id: 4,
-      title: "Large Furnace Room",
+      title: "The Furnace of Trials",
+      emberCount: 58,
+      smokeCount: 22,
       palette: {
         cavernTop: "#090708",
-        cavernBottom: "#221008",
-        floorBase: "#1a181d",
-        floorAccent: "#26232a",
-        stoneFill: "#2e2930",
-        stoneRim: "#63555e",
-        bronzeTrim: "#cc883d",
-        chasmGlow: "rgba(255, 102, 24, 0.48)"
+        cavernBottom: "#251008",
+        floorBase: "#18161c",
+        floorAccent: "#242029",
+        stoneFill: "#2e2830",
+        stoneRim: "#6b5862",
+        bronzeTrim: "#d28b3e",
+        chasmGlow: "rgba(255, 92, 24, 0.56)"
       },
       chasms: [
-        { x: 240, y: 58, width: 480, height: 424 }
+        { x: 222, y: 58, width: 680, height: 424 }
       ],
       walkways: [
-        { x: 230, y: 230, width: 140, height: 80, orientation: "horizontal" },
-        { x: 590, y: 230, width: 140, height: 80, orientation: "horizontal" }
+        { x: 210, y: 244, width: 120, height: 52, orientation: "horizontal" },
+        { x: 604, y: 244, width: 196, height: 52, orientation: "horizontal" }
       ],
       platforms: [
-        { x: 370, y: 160, width: 220, height: 220, label: "FORGE DECK" }
+        { x: 64, y: 205, width: 146, height: 130, label: "SURVEYOR DECK" },
+        { x: 274, y: 74, width: 184, height: 82, label: "GEAR TRAIN A" },
+        { x: 274, y: 384, width: 184, height: 86, label: "GEAR TRAIN B" },
+        { x: 436, y: 142, width: 88, height: 64, label: "MIRROR BRIDGE" },
+        { x: 416, y: 206, width: 128, height: 128, label: "CENTRAL HEARTH" },
+        { x: 604, y: 74, width: 64, height: 64, label: "NORTH EMITTER" },
+        { x: 778, y: 74, width: 96, height: 184, label: "UPPER CRUCIBLE" },
+        { x: 604, y: 402, width: 64, height: 64, label: "SOUTH EMITTER" },
+        { x: 704, y: 398, width: 72, height: 70, label: "SOUTH MIRROR" },
+        { x: 790, y: 294, width: 92, height: 84, label: "HEART RELAY" }
       ],
       furnaces: [
-        { x: 480, y: 58, width: 150, height: 44, orientation: "top" }
+        { x: 480, y: 270, width: 100, height: 100, orientation: "center" },
+        { x: 145, y: 58, width: 112, height: 38, orientation: "top" },
+        { x: 830, y: 58, width: 104, height: 38, orientation: "top" }
       ],
       props: [
-        { type: "anvil", x: 480, y: 270 }
+        { type: "bellows", x: 88, y: 122 },
+        { type: "anvil", x: 108, y: 418 },
+        { type: "toolRack", x: 78, y: 348 },
+        { type: "trough", x: 846, y: 440 }
       ],
       bgGears: [
-        { x: 300, y: 140, radius: 60, teeth: 12, speed: 0.25 },
-        { x: 660, y: 390, radius: 68, teeth: 14, speed: -0.22 }
+        { x: 318, y: 268, radius: 68, teeth: 14, speed: 0.25 },
+        { x: 480, y: 270, radius: 96, teeth: 18, speed: -0.15 },
+        { x: 660, y: 175, radius: 60, teeth: 12, speed: 0.22 },
+        { x: 660, y: 365, radius: 66, teeth: 14, speed: -0.2 }
       ],
       pipes: [
-        { points: [[120, 22], [840, 22]] }
+        { points: [[145, 58], [145, 18], [830, 18], [830, 58]] },
+        { points: [[70, 500], [70, 522], [222, 522]] },
+        { points: [[690, 522], [890, 522], [890, 500]] }
       ],
       chains: [
-        { x: 360, y1: 0, y2: 78 },
-        { x: 600, y1: 0, y2: 78 }
+        { x: 256, y1: 0, y2: 75 },
+        { x: 595, y1: 0, y2: 78 },
+        { x: 760, y1: 0, y2: 75 }
       ]
     },
 

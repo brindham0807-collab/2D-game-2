@@ -30,10 +30,10 @@ window.G1350 = window.G1350 || {};
     },
     {
       id: 4,
-      title: "Slag Conduit",
-      description: "Chain multi-bounce reflections around beam-blocking foundry hazards.",
-      objective: "Route multiple laser paths around blocking obstacles to activate all receivers.",
-      hint: "Check where obstacles intercept the sightline and chain mirror bounces to energize each gear train."
+      title: "The Furnace of Trials",
+      description: "Synchronize multiple gear trains, rotating gates, and dual laser paths around the blazing central furnace.",
+      objective: "Synchronize both gear trains & puzzle rings, time rotating platforms and charcoal drafts, and converge dual laser paths on all receivers.",
+      hint: "Power Gear Train A (NW, ~313°) & align M1 (~045°) when North Gate opens. Power Gear Train B (SW, ~047°) to steer South Emitter, set M2 (~337°) & M3 (~004°), then fire Theodolite (~343°) past Draft 3 while South Gate opens."
     },
     {
       id: 5,

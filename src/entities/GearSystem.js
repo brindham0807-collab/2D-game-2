@@ -228,6 +228,10 @@ window.G1350 = window.G1350 || {};
     }
 
     rotateMirror(mirror, deltaRad) {
+      if (typeof mirror.rotateBy === "function") {
+        mirror.rotateBy(deltaRad);
+        return;
+      }
       const cx = (mirror.x1 + mirror.x2) * 0.5;
       const cy = (mirror.y1 + mirror.y2) * 0.5;
       const cos = Math.cos(deltaRad);

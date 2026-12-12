@@ -391,7 +391,11 @@ window.G1350 = window.G1350 || {};
             ? "SYNC RINGS"
             : this.isLit
               ? `${Math.round(this.charge * 100)}%`
-              : "INACTIVE";
+              : this.requiredBeamCount > 1 && this.beamHits > 0
+                ? `${this.beamHits}/${this.requiredBeamCount} BEAMS`
+                : this.requiredBeamCount > 1
+                  ? `0/${this.requiredBeamCount} BEAMS`
+                  : "INACTIVE";
         ctx.fillText(statusText, 0, this.hitRadius + 13);
       }
 

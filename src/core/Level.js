@@ -1,7 +1,7 @@
 window.G1350 = window.G1350 || {};
 
 (function (ns) {
-  const { Geometry, Player, Theodolite, Gear, PuzzleRing, GearSystem, Hazard, EnergyReceiver, LaserEmitter, Mirror, MovingPlatform } = ns;
+  const { Geometry, Player, Theodolite, Gear, PuzzleRing, GearSystem, Hazard, EnergyReceiver, LaserEmitter, Mirror, MovingPlatform, RotatingPlatform } = ns;
 
   /**
    * Owns all entities, spatial geometry, beam simulation, receiver activation,
@@ -16,6 +16,7 @@ window.G1350 = window.G1350 || {};
       this.walls = config.walls.map((w) => ({ ...w }));
       this.obstacles = (config.obstacles || []).map((o) => ({ ...o }));
       this.movingPlatforms = (config.movingPlatforms || []).map((p) => new MovingPlatform(p));
+      this.rotatingPlatforms = (config.rotatingPlatforms || []).map((p) => new RotatingPlatform(p));
       this.mirrors = (config.mirrors || []).map((m) => new Mirror(m));
       this.targetAreas = (config.targetAreas || []).map((a) => ({ ...a }));
       this.sourceNodes = (config.sourceNodes || []).map((n) => ({ ...n }));
@@ -99,6 +100,9 @@ window.G1350 = window.G1350 || {};
       this.gearSystem.reset();
       for (let i = 0; i < this.movingPlatforms.length; i += 1) {
         this.movingPlatforms[i].reset();
+      }
+      for (let i = 0; i < this.rotatingPlatforms.length; i += 1) {
+        this.rotatingPlatforms[i].reset();
       }
       for (let i = 0; i < this.mirrors.length; i += 1) {
         this.mirrors[i].reset();
@@ -194,6 +198,13 @@ window.G1350 = window.G1350 || {};
         }
       }
 
+      // Update gear-controlled rotating platforms
+      for (let i = 0; i < this.rotatingPlatforms.length; i += 1) {
+        const rp = this.rotatingPlatforms[i];
+        const srcGear = rp.drivenByGearId ? this.gearSystem.gearById.get(rp.drivenByGearId) : null;
+        rp.update(dt, srcGear);
+      }
+
       const theoInput = this.selectedMirrorIndex >= 0
         ? { ...input, rotateLeft: false, rotateRight: false }
         : input;
@@ -202,7 +213,7 @@ window.G1350 = window.G1350 || {};
       if (this.operatorMode && activeTheo) {
         this.player.updateOperator(dt, activeTheo, theoInput);
       } else {
-        const solidObstacles = this.theodolites.concat(this.gears);
+        const solidObstacles = this.theodolites.concat(this.gears, this.obstacles, this.movingPlatforms, this.rotatingPlatforms);
         this.player.update(dt, theoInput, this.bounds, this.walls, solidObstacles);
 
         for (let i = 0; i < this.hazards.length; i += 1) {
@@ -213,7 +224,9 @@ window.G1350 = window.G1350 || {};
         }
       }
 
-      const blockingPlatforms = this.movingPlatforms.filter((p) => p.blocksBeam);
+      const blockingPlatforms = this.movingPlatforms
+        .filter((p) => p.blocksBeam)
+        .concat(this.rotatingPlatforms.filter((p) => p.blocksBeam));
       const traceContext = {
         bounds: this.bounds,
         walls: this.walls,
@@ -243,6 +256,11 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < this.emitters.length; i += 1) {
         const emitter = this.emitters[i];
+        const activateGear = emitter.activatedByGearId ? this.gearSystem.gearById.get(emitter.activatedByGearId) : null;
+        const driveGear = emitter.drivenByGearId ? this.gearSystem.gearById.get(emitter.drivenByGearId) : null;
+        if (typeof emitter.updateFromGear === "function") {
+          emitter.updateFromGear(dt, { activateGear, driveGear });
+        }
         emitter.update(dt, traceContext);
         emitter.laser.hitReceivers.forEach((rec) => {
           receiverHitCounts.set(rec, (receiverHitCounts.get(rec) || 0) + 1);
@@ -347,6 +365,18 @@ window.G1350 = window.G1350 || {};
               "warning",
               1.6
             );
+            break;
+          }
+        }
+      }
+
+      // Inform player when a multi-beam receiver needs a second simultaneous beam
+      if (!this.feedbackMessage) {
+        for (let i = 0; i < this.receivers.length; i += 1) {
+          const rec = this.receivers[i];
+          const hits = receiverHitCounts.get(rec) || 0;
+          if (!rec.isLocked && !rec.isActive && rec.requiredBeamCount > 1 && hits > 0 && hits < rec.requiredBeamCount) {
+            this.setFeedback(`${rec.label} requires ${rec.requiredBeamCount} simultaneous beams!`, "warning", 1.8);
             break;
           }
         }
@@ -816,6 +846,9 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < this.movingPlatforms.length; i += 1) {
         this.movingPlatforms[i].render(ctx);
       }
+      for (let i = 0; i < this.rotatingPlatforms.length; i += 1) {
+        this.rotatingPlatforms[i].render(ctx, this.elapsedTime);
+      }
       this.renderTargetAreas(ctx);
       this.renderMirrors(ctx);
       this.renderSourceNodes(ctx);
@@ -886,9 +919,10 @@ window.G1350 = window.G1350 || {};
         ctx.fill();
       }
 
-      // Glowing orange energy surge along the active laser path
-      for (let i = 0; i < this.theodolites.length; i += 1) {
-        const segs = this.theodolites[i].laser.segments;
+      // Glowing orange energy surge along the active laser paths
+      const surgeBeams = this.theodolites.concat(this.emitters);
+      for (let i = 0; i < surgeBeams.length; i += 1) {
+        const segs = surgeBeams[i].laser.segments;
         if (!segs || segs.length === 0) continue;
         ctx.strokeStyle = `rgba(255, 138, 46, ${0.26 * pulse})`;
         ctx.lineWidth = 22 * pulse;
@@ -1063,6 +1097,7 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < this.obstacles.length; i += 1) {
         const obs = this.obstacles[i];
+        if (obs.isFurnaceCore) continue;
         ctx.fillStyle = "#2b2a34";
         ctx.strokeStyle = "#625d70";
         ctx.lineWidth = 2;

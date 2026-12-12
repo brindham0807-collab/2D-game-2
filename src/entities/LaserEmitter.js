@@ -1,11 +1,11 @@
 window.G1350 = window.G1350 || {};
 
 (function (ns) {
-  const { Laser } = ns;
+  const { Geometry, Laser } = ns;
 
   /**
    * Reusable laser emitter assembly. Can be attached to a rotating Theodolite
-   * or placed as a standalone emitter in future multi-beam levels.
+   * or placed as a standalone gear-driven emitter in multi-beam levels.
    */
   class LaserEmitter {
     constructor({
@@ -13,29 +13,70 @@ window.G1350 = window.G1350 || {};
       x = 0,
       y = 0,
       angle = 0,
+      angleDeg = null,
       activated = false,
       standalone = false,
       maxBounces = 6,
       maxDistance = 2000,
-      color = "#ff6a2b"
+      color = "#ff6a2b",
+      activatedByGearId = null,
+      drivenByGearId = null,
+      gearRatio = 0.25,
+      minAngleDeg = null,
+      maxAngleDeg = null,
+      lockAtTargetDeg = null,
+      label = ""
     } = {}) {
       this.id = id;
       this.x = x;
       this.y = y;
-      this.angle = angle;
+      this.initialAngle = angleDeg !== null && angleDeg !== undefined
+        ? Geometry.degToRad(angleDeg)
+        : angle;
+      this.angle = this.initialAngle;
       this.initialActivated = Boolean(activated);
       this.isActivated = Boolean(activated);
       this.standalone = standalone;
       this.color = color;
       this.activationPulse = 0;
 
+      this.activatedByGearId = activatedByGearId;
+      this.drivenByGearId = drivenByGearId;
+      this.gearRatio = gearRatio;
+      this.hasLimits = minAngleDeg !== null && maxAngleDeg !== null && maxAngleDeg > minAngleDeg;
+      this.minAngle = this.hasLimits ? Geometry.degToRad(minAngleDeg) : null;
+      this.maxAngle = this.hasLimits ? Geometry.degToRad(maxAngleDeg) : null;
+      this.lockAtTargetRad = lockAtTargetDeg !== null && lockAtTargetDeg !== undefined
+        ? Geometry.degToRad(lockAtTargetDeg)
+        : null;
+      this.isLockedAtTarget = false;
+      this.label = label;
+
       this.laser = new Laser({ maxBounces, maxDistance, color });
     }
 
     reset() {
+      this.angle = this.initialAngle;
       this.isActivated = this.initialActivated;
+      this.isLockedAtTarget = false;
       this.activationPulse = 0;
       this.laser.clear();
+    }
+
+    updateFromGear(dt, { activateGear = null, driveGear = null } = {}) {
+      if (this.activatedByGearId && activateGear && activateGear.isEnergized && !this.isActivated) {
+        this.setActivated(true);
+      }
+      if (this.drivenByGearId && driveGear && Math.abs(driveGear.angularVelocity) > 0.04 && !this.isLockedAtTarget) {
+        this.angle += driveGear.angularVelocity * this.gearRatio * dt;
+        if (this.hasLimits) {
+          this.angle = Geometry.clamp(this.angle, this.minAngle, this.maxAngle);
+        }
+        if (this.lockAtTargetRad !== null && Math.abs(this.angle - this.lockAtTargetRad) <= 0.015) {
+          this.angle = this.lockAtTargetRad;
+          this.isLockedAtTarget = true;
+        }
+      }
     }
 
     setPose(x, y, angle) {
@@ -120,6 +161,18 @@ window.G1350 = window.G1350 || {};
       ctx.restore();
       if (this.isActivated) {
         this.renderMuzzleGlow(ctx, elapsedTime);
+      }
+      if (this.label) {
+        ctx.save();
+        ctx.font = "700 8.5px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = this.isActivated ? "#ffd27d" : "rgba(154, 163, 178, 0.72)";
+        ctx.fillText(
+          this.isActivated ? this.label : `${this.label} (OFF)`,
+          this.x,
+          this.y + 26
+        );
+        ctx.restore();
       }
     }
   }

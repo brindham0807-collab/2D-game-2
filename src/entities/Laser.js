@@ -100,13 +100,15 @@ window.G1350 = window.G1350 || {};
           }
         }
 
-        // 2. Check blocking obstacles (rectangular or circular)
+        // 2. Check blocking obstacles (rectangular, circular, or rotating platforms)
         for (let i = 0; i < obstacles.length; i += 1) {
           const obs = obstacles[i];
           if (obs.blocksBeam === false) continue;
-          const hit = typeof obs.radius === "number"
-            ? Geometry.rayCircleIntersection(ox, oy, dx, dy, obs.x, obs.y, obs.radius)
-            : Geometry.rayRectIntersection(ox, oy, dx, dy, obs);
+          const hit = typeof obs.rayIntersect === "function"
+            ? obs.rayIntersect(ox, oy, dx, dy)
+            : typeof obs.radius === "number"
+              ? Geometry.rayCircleIntersection(ox, oy, dx, dy, obs.x, obs.y, obs.radius)
+              : Geometry.rayRectIntersection(ox, oy, dx, dy, obs);
           if (hit && (!bestHit || hit.t < bestHit.t)) {
             bestHit = hit;
             hitKind = "obstacle";
