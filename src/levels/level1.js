@@ -54,7 +54,21 @@ window.G1350 = window.G1350 || {};
         x: 740,
         y: 150,
         radius: 26,
+        teeth: 10,
+        material: "bronze",
+        role: "receptor",
+        driveDirection: 1,
+        driveSpeed: 2.2,
         chargeRate: 1.0
+      },
+      {
+        id: "gear-2",
+        x: 808,
+        y: 150,
+        radius: 39,
+        teeth: 15,
+        material: "iron",
+        role: "driven"
       }
     ],
     hazards: [

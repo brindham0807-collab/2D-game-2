@@ -168,6 +168,24 @@ window.G1350 = window.G1350 || {};
         osc.stop(t + 0.38);
       });
     }
+
+    playGearEngage() {
+      if (!this.settings.soundEnabled || this.settings.sfxVolume <= 0) return;
+      if (!this.ensureContext()) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
   }
 
   ns.AudioManager = AudioManager;

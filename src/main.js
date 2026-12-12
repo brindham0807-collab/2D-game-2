@@ -43,6 +43,10 @@
       onReceiverActivate: () => {
         audioManager.unlockAndStartMusic();
         audioManager.playReceiverActivate();
+      },
+      onGearEngage: () => {
+        audioManager.unlockAndStartMusic();
+        audioManager.playGearEngage();
       }
     });
 

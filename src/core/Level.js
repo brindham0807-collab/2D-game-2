@@ -1,14 +1,14 @@
 window.G1350 = window.G1350 || {};
 
 (function (ns) {
-  const { Geometry, Player, Theodolite, Gear, Hazard, EnergyReceiver, LaserEmitter } = ns;
+  const { Geometry, Player, Theodolite, Gear, PuzzleRing, GearSystem, Hazard, EnergyReceiver, LaserEmitter } = ns;
 
   /**
    * Owns all entities, spatial geometry, beam simulation, receiver activation,
-   * and completion checks for a single playable sector.
+   * interconnected gear trains, and completion checks for a single playable sector.
    */
   class Level {
-    constructor(config, { onReceiverActivate = null } = {}) {
+    constructor(config, { onReceiverActivate = null, onGearEngage = null } = {}) {
       this.config = config;
       this.id = config.id;
       this.name = config.name;
@@ -24,6 +24,8 @@ window.G1350 = window.G1350 || {};
       this.theodolites = config.theodolites.map((t) => new Theodolite(t));
       this.emitters = (config.emitters || []).map((e) => new LaserEmitter({ ...e, standalone: true }));
       this.gears = config.gears.map((g) => new Gear(g));
+      this.puzzleRings = (config.puzzleRings || []).map((r) => new PuzzleRing(r));
+      this.gearSystem = new GearSystem(this.gears, this.puzzleRings, { onGearEngage });
       this.receivers = this.buildReceivers(config);
       this.hazards = (config.hazards || []).map((h) => new Hazard(h));
       this.environment = ns.Environment ? new ns.Environment(config) : null;
@@ -49,19 +51,23 @@ window.G1350 = window.G1350 || {};
         });
       }
 
-      // Auto-pair an EnergyReceiver node with each receptor Gear for seamless compatibility
-      return this.gears.map((gear) => new EnergyReceiver({
-        id: `${gear.id}-receiver`,
-        x: gear.x,
-        y: gear.y,
-        radius: gear.radius,
-        toleranceRadius: 4,
-        chargeRate: gear.chargeRate,
-        decayRate: gear.decayRate,
-        requiredTargetAreaIds: config.requiredTargetAreaIds || [],
-        linkedGearId: gear.id,
-        isGearMounted: true
-      }));
+      // Auto-pair an EnergyReceiver node with each optical receptor Gear
+      return this.gears
+        .filter((gear) => gear.role === "receptor")
+        .map((gear) => new EnergyReceiver({
+          id: `${gear.id}-receiver`,
+          x: gear.x,
+          y: gear.y,
+          radius: gear.radius,
+          toleranceRadius: 4,
+          chargeRate: gear.chargeRate,
+          decayRate: gear.decayRate,
+          requiredTargetAreaIds: gear.requiredTargetAreaIds.length > 0
+            ? gear.requiredTargetAreaIds
+            : (config.requiredTargetAreaIds || []),
+          linkedGearId: gear.id,
+          isGearMounted: true
+        }));
     }
 
     reset() {
@@ -75,6 +81,7 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < this.gears.length; i += 1) {
         this.gears[i].reset();
       }
+      this.gearSystem.reset();
       for (let i = 0; i < this.receivers.length; i += 1) {
         this.receivers[i].reset();
       }
@@ -167,23 +174,35 @@ window.G1350 = window.G1350 || {};
         }
       }
 
-      let energizedCount = 0;
+      // Update optical receptor gear charges before propagating mechanical momentum
       for (let i = 0; i < this.gears.length; i += 1) {
         const gear = this.gears[i];
+        if (gear.role !== "receptor") continue;
         const pairedReceiver = receiverByGearId.get(gear.id);
         if (pairedReceiver) {
-          gear.update(dt, pairedReceiver.isLit, pairedReceiver.charge, pairedReceiver.isActive);
+          gear.updateCharge(dt, pairedReceiver.isLit, pairedReceiver.charge, pairedReceiver.isActive);
         } else {
-          gear.update(dt, litGears.has(gear));
+          gear.updateCharge(dt, litGears.has(gear));
         }
-        if (gear.isEnergized) energizedCount += 1;
+      }
+
+      // Propagate mechanical rotation & momentum transfer across connected gears and rings
+      this.gearSystem.update(dt, {
+        theodolites: this.theodolites,
+        mirrors: this.mirrors
+      });
+
+      let energizedCount = 0;
+      for (let i = 0; i < this.gears.length; i += 1) {
+        if (this.gears[i].isEnergized) energizedCount += 1;
       }
 
       const allReceiversActive = this.receivers.length === 0 || activeReceiversCount === this.receivers.length;
       const allGearsEnergized = this.gears.length === 0 || energizedCount === this.gears.length;
-      const hasObjectives = this.receivers.length > 0 || this.gears.length > 0;
+      const allRingsAligned = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
+      const hasObjectives = this.receivers.length > 0 || this.gears.length > 0 || this.puzzleRings.length > 0;
 
-      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized;
+      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned;
       this.exitUnlocked = this.forgeActivated;
 
       if (this.exitUnlocked) {
@@ -290,13 +309,21 @@ window.G1350 = window.G1350 || {};
         this.theodolites[i].renderLaser(ctx, this.elapsedTime);
       }
 
+      this.gearSystem.renderConnections(ctx, this.elapsedTime);
+
+      for (let i = 0; i < this.puzzleRings.length; i += 1) {
+        this.puzzleRings[i].render(ctx, this.elapsedTime);
+      }
+
       for (let i = 0; i < this.gears.length; i += 1) {
-        this.gears[i].render(ctx);
+        this.gears[i].render(ctx, this.elapsedTime);
       }
 
       for (let i = 0; i < this.receivers.length; i += 1) {
         this.receivers[i].render(ctx, this.elapsedTime);
       }
+
+      this.gearSystem.renderSparks(ctx);
 
       for (let i = 0; i < this.emitters.length; i += 1) {
         this.emitters[i].renderStandalone(ctx, this.elapsedTime);
@@ -315,13 +342,17 @@ window.G1350 = window.G1350 || {};
     }
 
     renderForgeConduits(ctx) {
-      if (this.receivers.length === 0) return;
+      const conduitSources = this.gears.length > 0
+        ? [this.gears[this.gears.length - 1]]
+        : this.receivers;
+      if (conduitSources.length === 0) return;
 
       ctx.save();
-      for (let i = 0; i < this.receivers.length; i += 1) {
-        const rec = this.receivers[i];
-        const midX = rec.x;
+      for (let i = 0; i < conduitSources.length; i += 1) {
+        const src = conduitSources[i];
+        const midX = src.x;
         const midY = this.exit.y;
+        const active = Boolean(src.isActive || src.isEnergized);
 
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -330,23 +361,23 @@ window.G1350 = window.G1350 || {};
         ctx.strokeStyle = "#11151d";
         ctx.lineWidth = 8;
         ctx.beginPath();
-        ctx.moveTo(rec.x, rec.y);
+        ctx.moveTo(src.x, src.y);
         ctx.lineTo(midX, midY);
         ctx.lineTo(this.exit.x, this.exit.y);
         ctx.stroke();
 
         // Active glowing energy flow along the forge conduit
-        if (rec.charge > 0.05) {
-          ctx.strokeStyle = rec.isActive
+        if (src.charge > 0.05) {
+          ctx.strokeStyle = active
             ? "rgba(125, 255, 179, 0.72)"
-            : `rgba(255, 155, 61, ${0.25 + rec.charge * 0.45})`;
-          ctx.lineWidth = rec.isActive ? 3.5 : 2.5;
-          if (rec.isActive) {
+            : `rgba(255, 155, 61, ${0.25 + src.charge * 0.45})`;
+          ctx.lineWidth = active ? 3.5 : 2.5;
+          if (active) {
             ctx.setLineDash([10, 8]);
             ctx.lineDashOffset = -this.elapsedTime * 48;
           }
           ctx.beginPath();
-          ctx.moveTo(rec.x, rec.y);
+          ctx.moveTo(src.x, src.y);
           ctx.lineTo(midX, midY);
           ctx.lineTo(this.exit.x, this.exit.y);
           ctx.stroke();
@@ -355,7 +386,7 @@ window.G1350 = window.G1350 || {};
           ctx.strokeStyle = "rgba(168, 116, 56, 0.22)";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(rec.x, rec.y);
+          ctx.moveTo(src.x, src.y);
           ctx.lineTo(midX, midY);
           ctx.lineTo(this.exit.x, this.exit.y);
           ctx.stroke();

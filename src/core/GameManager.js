@@ -23,7 +23,7 @@ window.G1350 = window.G1350 || {};
    * HUD updates, level loading, and the requestAnimationFrame loop.
    */
   class GameManager {
-    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null, onMechanismActivate = null, onReceiverActivate = null }) {
+    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null, onMechanismActivate = null, onReceiverActivate = null, onGearEngage = null }) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.hud = hud;
@@ -32,6 +32,7 @@ window.G1350 = window.G1350 || {};
       this.onHazardHit = onHazardHit;
       this.onMechanismActivate = onMechanismActivate;
       this.onReceiverActivate = onReceiverActivate;
+      this.onGearEngage = onGearEngage;
 
       this.logicalWidth = 960;
       this.logicalHeight = 540;
@@ -102,6 +103,11 @@ window.G1350 = window.G1350 || {};
         onReceiverActivate: (receiver) => {
           if (typeof this.onReceiverActivate === "function") {
             this.onReceiverActivate(receiver);
+          }
+        },
+        onGearEngage: (edge) => {
+          if (typeof this.onGearEngage === "function") {
+            this.onGearEngage(edge);
           }
         }
       });

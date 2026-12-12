@@ -53,6 +53,7 @@ window.G1350 = window.G1350 || {};
       this.isActivated = activated;
       this.locked = locked;
       this.isPlayerNear = true;
+      this.angularVelocity = 0;
       this.isAligned = false;
       this.isBlocked = false;
       this.isMissingTarget = false;
@@ -76,6 +77,7 @@ window.G1350 = window.G1350 || {};
     reset() {
       this.angle = this.initialAngle;
       this.targetAngle = this.initialAngle;
+      this.angularVelocity = 0;
       this.emitter.reset();
       this.isActivated = this.emitter.isActivated;
       this.isAligned = false;
@@ -101,6 +103,22 @@ window.G1350 = window.G1350 || {};
         const diff = Geometry.shortestAngleDiff(this.targetAngle, pointerAngle);
         this.targetAngle += diff;
       }
+    }
+
+    applyGearMomentum(deltaAngleRad) {
+      if (!deltaAngleRad) return;
+      this.targetAngle += deltaAngleRad;
+      this.angle += deltaAngleRad;
+      if (this.hasLimits) {
+        this.targetAngle = Geometry.clamp(this.targetAngle, this.minAngle, this.maxAngle);
+        this.angle = Geometry.clamp(this.angle, this.minAngle, this.maxAngle);
+      }
+      const muzzleOffset = this.radius + 7;
+      this.emitter.setPose(
+        this.x + Math.cos(this.angle) * muzzleOffset,
+        this.y + Math.sin(this.angle) * muzzleOffset,
+        this.angle
+      );
     }
 
     getBearingDegrees() {
@@ -145,11 +163,13 @@ window.G1350 = window.G1350 || {};
       }
 
       // Smooth damped rotation toward targetAngle
+      const prevAngle = this.angle;
       const smoothFactor = 1 - Math.exp(-16 * dt);
       this.angle = Geometry.lerp(this.angle, this.targetAngle, smoothFactor);
       if (this.hasLimits) {
         this.angle = Geometry.clamp(this.angle, this.minAngle, this.maxAngle);
       }
+      this.angularVelocity = dt > 0 ? (this.angle - prevAngle) / dt : 0;
 
       if (this.activationPulse > 0) {
         this.activationPulse = Math.max(0, this.activationPulse - dt * 2.8);
