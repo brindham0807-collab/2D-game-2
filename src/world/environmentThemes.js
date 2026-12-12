@@ -110,41 +110,56 @@ window.G1350 = window.G1350 || {};
 
     3: {
       id: 3,
-      title: "Mirror Foundry",
+      title: "The Mirror Foundry",
       palette: {
         cavernTop: "#08090d",
-        cavernBottom: "#171110",
-        floorBase: "#161a22",
-        floorAccent: "#202733",
-        stoneFill: "#272d3a",
-        stoneRim: "#526075",
-        bronzeTrim: "#c28b45",
-        chasmGlow: "rgba(255, 134, 48, 0.38)"
+        cavernBottom: "#1b100b",
+        floorBase: "#161922",
+        floorAccent: "#202532",
+        stoneFill: "#272c38",
+        stoneRim: "#545f74",
+        bronzeTrim: "#c88d42",
+        chasmGlow: "rgba(255, 128, 38, 0.44)"
       },
       chasms: [
-        { x: 410, y: 58, width: 140, height: 424 }
+        { x: 255, y: 58, width: 495, height: 424 }
       ],
       walkways: [
-        { x: 400, y: 120, width: 160, height: 68, orientation: "horizontal" },
-        { x: 400, y: 350, width: 160, height: 68, orientation: "horizontal" }
+        { x: 245, y: 244, width: 315, height: 52, orientation: "horizontal" }
       ],
-      platforms: [],
+      platforms: [
+        { x: 64, y: 205, width: 146, height: 130, label: "EMITTER DECK" },
+        { x: 345, y: 74, width: 200, height: 92, label: "GEAR TRAIN" },
+        { x: 365, y: 350, width: 90, height: 90, label: "MIRROR 1" },
+        { x: 600, y: 115, width: 90, height: 90, label: "MIRROR 2" },
+        { x: 600, y: 350, width: 90, height: 90, label: "MIRROR 3" },
+        { x: 780, y: 115, width: 90, height: 90, label: "RECEIVER 2" }
+      ],
       furnaces: [
-        { x: 480, y: 58, width: 128, height: 40, orientation: "top" }
+        { x: 145, y: 58, width: 118, height: 40, orientation: "top" },
+        { x: 825, y: 58, width: 110, height: 40, orientation: "top" }
       ],
       props: [
-        { type: "toolRack", x: 88, y: 120 },
-        { type: "workbench", x: 830, y: 452 }
+        { type: "bellows", x: 86, y: 120 },
+        { type: "anvil", x: 110, y: 420 },
+        { type: "toolRack", x: 78, y: 348 },
+        { type: "trough", x: 850, y: 242 }
       ],
       bgGears: [
-        { x: 480, y: 270, radius: 74, teeth: 16, speed: 0.2 }
+        { x: 340, y: 270, radius: 66, teeth: 14, speed: 0.2 },
+        { x: 485, y: 268, radius: 74, teeth: 16, speed: -0.18 },
+        { x: 665, y: 270, radius: 62, teeth: 14, speed: 0.22 },
+        { x: 938, y: 280, radius: 54, teeth: 12, speed: -0.16 }
       ],
       pipes: [
-        { points: [[80, 20], [880, 20]] }
+        { points: [[145, 58], [145, 20], [825, 20], [825, 58]] },
+        { points: [[70, 500], [70, 522], [255, 522]] },
+        { points: [[750, 522], [890, 522], [890, 500]] }
       ],
       chains: [
-        { x: 410, y1: 0, y2: 75 },
-        { x: 550, y1: 0, y2: 75 }
+        { x: 275, y1: 0, y2: 75 },
+        { x: 573, y1: 0, y2: 75 },
+        { x: 745, y1: 0, y2: 75 }
       ]
     },
 

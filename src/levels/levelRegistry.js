@@ -23,10 +23,10 @@ window.G1350 = window.G1350 || {};
     },
     {
       id: 3,
-      title: "Foundry Crossfire",
-      description: "Synchronize dual optical gears while weaving through timed thermal fissures.",
-      objective: "Align reflected beams across thermal vents to synchronize all forge gears.",
-      hint: "Time your beam alignment between vent cycles and use the mirror reflections to energize every receiver node."
+      title: "The Mirror Foundry",
+      description: "Rotate brass mirrors to bounce ember beams across moving platforms and activate three energy receivers.",
+      objective: "Rotate the optical mirrors and time moving platforms to power all three energy receivers and coupled gears.",
+      hint: "Click a Mirror (or press Tab / Control button) to rotate it with A/D or touch controls. Power Gear Drive (325°), bounce through M1 (~351°) -> M2 (~338°) to reach Receiver 2, then rotate M2 (~023°) -> M3 (~045°) to hit Receiver 3 on the moving platform."
     },
     {
       id: 4,

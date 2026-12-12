@@ -119,9 +119,12 @@ window.G1350 = window.G1350 || {};
         this.isEnergized = this.charge >= 0.99;
       } else {
         // Driven mechanical gears energize smoothly from transferred momentum
-        const target = this.isReceivingMomentum && Math.abs(this.angularVelocity) > 0.1 ? 1 : 0;
-        const rate = target > this.charge ? 2.2 : 1.2;
-        this.charge = Geometry.clamp(this.charge + (target > this.charge ? rate : -rate) * dt, 0, 1);
+        const receiving = this.isReceivingMomentum && Math.abs(this.angularVelocity) > 0.1;
+        if (receiving) {
+          this.charge = Geometry.clamp(this.charge + 2.2 * dt, 0, 1);
+        } else {
+          this.charge = Geometry.clamp(this.charge - 1.2 * dt, 0, 1);
+        }
         this.isEnergized = this.charge >= 0.95;
       }
     }

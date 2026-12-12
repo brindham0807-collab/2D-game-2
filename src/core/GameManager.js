@@ -251,6 +251,11 @@ window.G1350 = window.G1350 || {};
           onPauseToggle: () => this.togglePause(),
           onResume: () => this.resumeGame(),
           onRestart: () => this.resetCurrentLevel(),
+          onTargetCycle: () => {
+            if (!this.level || this.isPaused || this.isHintOpen) return;
+            this.level.cycleControlTarget();
+            this.syncHud();
+          },
           onMainMenu: () => {
             if (typeof this.onReturnToMenu === "function") {
               this.onReturnToMenu();
@@ -311,28 +316,40 @@ window.G1350 = window.G1350 || {};
     }
 
     bindCanvasPointerAim() {
-      const aimTowardEvent = (event) => {
-        if (!this.isRunning || this.isPaused || this.isHintOpen || (this.tutorialManager && this.tutorialManager.isBlockingGameplay()) || !this.level || this.level.status !== "playing") return;
+      const getCoords = (event) => {
         const rect = this.canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
+        if (!rect.width || !rect.height) return null;
+        return {
+          x: (event.clientX - rect.left) * (this.logicalWidth / rect.width),
+          y: (event.clientY - rect.top) * (this.logicalHeight / rect.height)
+        };
+      };
 
-        const scaleX = this.logicalWidth / rect.width;
-        const scaleY = this.logicalHeight / rect.height;
-        const pointerX = (event.clientX - rect.left) * scaleX;
-        const pointerY = (event.clientY - rect.top) * scaleY;
-
-        this.level.aimActiveTheodolite(pointerX, pointerY);
+      const aimTowardEvent = (event, isDragging = false) => {
+        if (!this.isRunning || this.isPaused || this.isHintOpen || (this.tutorialManager && this.tutorialManager.isBlockingGameplay()) || !this.level || this.level.status !== "playing") return;
+        const pt = getCoords(event);
+        if (!pt) return;
+        this.level.aimActiveTheodolite(pt.x, pt.y, isDragging);
       };
 
       this.canvas.addEventListener("pointerdown", (e) => {
+        if (!this.isRunning || this.isPaused || this.isHintOpen || !this.level || this.level.status !== "playing") return;
+        const pt = getCoords(e);
+        if (pt && this.level.selectControlTarget(pt.x, pt.y)) {
+          this.isPointerAiming = true;
+          this.syncHud();
+          return;
+        }
         this.isPointerAiming = true;
-        aimTowardEvent(e);
+        aimTowardEvent(e, true);
       });
 
       this.canvas.addEventListener("pointermove", (e) => {
-        // Desktop mouse movement aims smoothly on hover; touch aims while dragging.
-        if (e.pointerType === "mouse" || this.isPointerAiming) {
-          aimTowardEvent(e);
+        // Desktop mouse movement aims scope smoothly on hover; touch or mirror dragging aims while pressed.
+        if (this.isPointerAiming) {
+          aimTowardEvent(e, true);
+        } else if (e.pointerType === "mouse") {
+          aimTowardEvent(e, false);
         }
       });
 
@@ -413,6 +430,15 @@ window.G1350 = window.G1350 || {};
       if ((event.code === "Enter" || event.code === "Space") && this.level && this.level.status !== "playing") {
         event.preventDefault();
         this.overlay.actionButton.click();
+        return;
+      }
+
+      if (event.code === "Tab" || event.code === "KeyM") {
+        if (this.level && this.level.status === "playing" && this.level.mirrors.length > 0) {
+          event.preventDefault();
+          this.level.cycleControlTarget();
+          this.syncHud();
+        }
         return;
       }
 

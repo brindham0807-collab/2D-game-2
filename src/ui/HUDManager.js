@@ -25,11 +25,15 @@ window.G1350 = window.G1350 || {};
       onPauseToggle,
       onResume,
       onRestart,
+      onTargetCycle = null,
       onMainMenu,
       onSoundToggle,
       onHintOpen,
       onHintClose
     }) {
+      if (this.el.targetButton && typeof onTargetCycle === "function") {
+        this.el.targetButton.addEventListener("click", () => onTargetCycle());
+      }
       if (this.el.pauseButton) {
         this.el.pauseButton.addEventListener("click", () => onPauseToggle());
       }
@@ -152,7 +156,18 @@ window.G1350 = window.G1350 || {};
         this.el.hazardStatusValue.classList.toggle("is-aligned", hs === "CLEAR");
       }
 
-      // 4c. Live gameplay feedback banner (collisions, ring sync, mistakes)
+      // 4c. Mirror/Scope control target button (shown on levels with rotating mirrors)
+      if (this.el.targetButton) {
+        if (telemetry.hasMirrors) {
+          this.el.targetButton.classList.remove("hidden");
+          this.el.targetButton.textContent = `Control: ${telemetry.controlTargetLabel}`;
+          this.el.targetButton.classList.toggle("is-mirror", telemetry.controlTargetLabel !== "SCOPE");
+        } else {
+          this.el.targetButton.classList.add("hidden");
+        }
+      }
+
+      // 4d. Live gameplay feedback banner (collisions, ring sync, mistakes)
       if (this.el.feedbackBanner) {
         const msg = telemetry.feedbackMessage || "";
         if (msg) {

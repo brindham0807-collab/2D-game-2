@@ -1,7 +1,7 @@
 window.G1350 = window.G1350 || {};
 
 (function (ns) {
-  const { Geometry, Player, Theodolite, Gear, PuzzleRing, GearSystem, Hazard, EnergyReceiver, LaserEmitter } = ns;
+  const { Geometry, Player, Theodolite, Gear, PuzzleRing, GearSystem, Hazard, EnergyReceiver, LaserEmitter, Mirror, MovingPlatform } = ns;
 
   /**
    * Owns all entities, spatial geometry, beam simulation, receiver activation,
@@ -15,11 +15,13 @@ window.G1350 = window.G1350 || {};
       this.bounds = { ...config.bounds };
       this.walls = config.walls.map((w) => ({ ...w }));
       this.obstacles = (config.obstacles || []).map((o) => ({ ...o }));
-      this.mirrors = (config.mirrors || []).map((m) => ({ ...m }));
+      this.movingPlatforms = (config.movingPlatforms || []).map((p) => new MovingPlatform(p));
+      this.mirrors = (config.mirrors || []).map((m) => new Mirror(m));
       this.targetAreas = (config.targetAreas || []).map((a) => ({ ...a }));
       this.sourceNodes = (config.sourceNodes || []).map((n) => ({ ...n }));
       this.exit = { ...config.exit };
       this.onReceiverActivate = onReceiverActivate;
+      this.selectedMirrorIndex = -1;
 
       this.player = new Player(config.playerSpawn);
       this.theodolites = config.theodolites.map((t) => new Theodolite(t));
@@ -91,6 +93,13 @@ window.G1350 = window.G1350 || {};
         this.gears[i].reset();
       }
       this.gearSystem.reset();
+      for (let i = 0; i < this.movingPlatforms.length; i += 1) {
+        this.movingPlatforms[i].reset();
+      }
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        this.mirrors[i].reset();
+      }
+      this.selectedMirrorIndex = -1;
       for (let i = 0; i < this.receivers.length; i += 1) {
         this.receivers[i].reset();
       }
@@ -135,12 +144,49 @@ window.G1350 = window.G1350 || {};
         this.hazards[i].update(dt);
       }
 
+      // Update moving platforms & carry attached mirrors, receivers, or gears
+      const platformDeltas = new Map();
+      for (let i = 0; i < this.movingPlatforms.length; i += 1) {
+        const plat = this.movingPlatforms[i];
+        plat.update(dt);
+        if (plat.dx !== 0 || plat.dy !== 0) {
+          platformDeltas.set(plat.id, { dx: plat.dx, dy: plat.dy });
+        }
+      }
+      if (platformDeltas.size > 0) {
+        for (let i = 0; i < this.mirrors.length; i += 1) {
+          const m = this.mirrors[i];
+          const delta = m.attachedPlatformId ? platformDeltas.get(m.attachedPlatformId) : null;
+          if (delta) m.setPosition(m.x + delta.dx, m.y + delta.dy);
+        }
+        for (let i = 0; i < this.receivers.length; i += 1) {
+          const rec = this.receivers[i];
+          const delta = rec.attachedPlatformId ? platformDeltas.get(rec.attachedPlatformId) : null;
+          if (delta) {
+            rec.x += delta.dx;
+            rec.y += delta.dy;
+          }
+        }
+        for (let i = 0; i < this.gears.length; i += 1) {
+          const g = this.gears[i];
+          const delta = g.attachedPlatformId ? platformDeltas.get(g.attachedPlatformId) : null;
+          if (delta) {
+            g.x += delta.dx;
+            g.y += delta.dy;
+          }
+        }
+      }
+
+      const theoInput = this.selectedMirrorIndex >= 0
+        ? { ...input, rotateLeft: false, rotateRight: false }
+        : input;
+
       const activeTheo = this.getActiveTheodolite();
       if (this.operatorMode && activeTheo) {
-        this.player.updateOperator(dt, activeTheo, input);
+        this.player.updateOperator(dt, activeTheo, theoInput);
       } else {
         const solidObstacles = this.theodolites.concat(this.gears);
-        this.player.update(dt, input, this.bounds, this.walls, solidObstacles);
+        this.player.update(dt, theoInput, this.bounds, this.walls, solidObstacles);
 
         for (let i = 0; i < this.hazards.length; i += 1) {
           if (this.hazards[i].hitsPlayer(this.player)) {
@@ -150,10 +196,11 @@ window.G1350 = window.G1350 || {};
         }
       }
 
+      const blockingPlatforms = this.movingPlatforms.filter((p) => p.blocksBeam);
       const traceContext = {
         bounds: this.bounds,
         walls: this.walls,
-        obstacles: this.obstacles,
+        obstacles: this.obstacles.concat(blockingPlatforms),
         mirrors: this.mirrors,
         receivers: this.receivers,
         gears: this.gears,
@@ -163,16 +210,18 @@ window.G1350 = window.G1350 || {};
 
       const receiverHitCounts = new Map();
       const litGears = new Set();
+      const hitMirrorsSet = new Set();
       this.activeTargetAreas = new Set();
 
       for (let i = 0; i < this.theodolites.length; i += 1) {
         const theo = this.theodolites[i];
-        theo.update(dt, this.player, input, traceContext);
+        theo.update(dt, this.player, theoInput, traceContext);
         theo.laser.hitReceivers.forEach((rec) => {
           receiverHitCounts.set(rec, (receiverHitCounts.get(rec) || 0) + 1);
         });
         theo.laser.hitGears.forEach((gear) => litGears.add(gear));
         theo.laser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
+        theo.laser.hitMirrors.forEach((hm) => hitMirrorsSet.add(hm.mirror));
       }
 
       for (let i = 0; i < this.emitters.length; i += 1) {
@@ -183,6 +232,15 @@ window.G1350 = window.G1350 || {};
         });
         emitter.laser.hitGears.forEach((gear) => litGears.add(gear));
         emitter.laser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
+        emitter.laser.hitMirrors.forEach((hm) => hitMirrorsSet.add(hm.mirror));
+      }
+
+      // Update interactive rotating mirrors
+      const mirrorSpin = (input.rotateRight ? 1 : 0) - (input.rotateLeft ? 1 : 0);
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        const m = this.mirrors[i];
+        m.isSelected = i === this.selectedMirrorIndex;
+        m.update(dt, m.isSelected ? mirrorSpin : 0, hitMirrorsSet.has(m));
       }
 
       const allRingsAlignedNow = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
@@ -429,11 +487,64 @@ window.G1350 = window.G1350 || {};
       return "CLEAR";
     }
 
-    aimActiveTheodolite(worldX, worldY) {
+    aimActiveTheodolite(worldX, worldY, isDragging = false) {
+      if (this.selectedMirrorIndex >= 0 && isDragging) {
+        const mirror = this.mirrors[this.selectedMirrorIndex];
+        if (mirror) {
+          mirror.aimSurfaceToward(worldX, worldY);
+        }
+        return;
+      }
+      if (this.selectedMirrorIndex >= 0) return;
+
       const theo = this.getActiveTheodolite();
       if (theo) {
         theo.setAimToward(worldX, worldY);
       }
+    }
+
+    selectControlTarget(worldX, worldY) {
+      if (this.mirrors.length === 0) return false;
+
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        const m = this.mirrors[i];
+        if (Geometry.distance(worldX, worldY, m.x, m.y) <= m.length * 0.55 + 16) {
+          this.selectedMirrorIndex = i;
+          m.isSelected = true;
+          return true;
+        }
+      }
+
+      const theo = this.getActiveTheodolite();
+      if (theo && Geometry.distance(worldX, worldY, theo.x, theo.y) <= theo.radius + 28) {
+        this.selectedMirrorIndex = -1;
+        for (let i = 0; i < this.mirrors.length; i += 1) {
+          this.mirrors[i].isSelected = false;
+        }
+        return true;
+      }
+
+      return false;
+    }
+
+    cycleControlTarget() {
+      if (this.mirrors.length === 0) return "SCOPE";
+      this.selectedMirrorIndex += 1;
+      if (this.selectedMirrorIndex >= this.mirrors.length) {
+        this.selectedMirrorIndex = -1;
+      }
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        this.mirrors[i].isSelected = i === this.selectedMirrorIndex;
+      }
+      return this.getControlTargetLabel();
+    }
+
+    getControlTargetLabel() {
+      if (this.selectedMirrorIndex >= 0 && this.mirrors[this.selectedMirrorIndex]) {
+        const m = this.mirrors[this.selectedMirrorIndex];
+        return `${m.label} ${m.getBearingDegrees()}°`;
+      }
+      return "SCOPE";
     }
 
     activateActiveTheodolite() {
@@ -589,6 +700,8 @@ window.G1350 = window.G1350 || {};
         alignedRings,
         totalRings,
         hazardStatus: this.getHazardStatusLabel(),
+        hasMirrors: this.mirrors.length > 0,
+        controlTargetLabel: this.getControlTargetLabel(),
         feedbackMessage: this.feedbackMessage,
         feedbackKind: this.feedbackKind,
         completedObjectives,
@@ -619,6 +732,9 @@ window.G1350 = window.G1350 || {};
       }
 
       this.renderObstacles(ctx);
+      for (let i = 0; i < this.movingPlatforms.length; i += 1) {
+        this.movingPlatforms[i].render(ctx);
+      }
       this.renderTargetAreas(ctx);
       this.renderMirrors(ctx);
       this.renderSourceNodes(ctx);
@@ -924,14 +1040,7 @@ window.G1350 = window.G1350 || {};
 
     renderMirrors(ctx) {
       for (let i = 0; i < this.mirrors.length; i += 1) {
-        const m = this.mirrors[i];
-        ctx.strokeStyle = "#9de0ea";
-        ctx.lineWidth = 5;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(m.x1, m.y1);
-        ctx.lineTo(m.x2, m.y2);
-        ctx.stroke();
+        this.mirrors[i].render(ctx, this.elapsedTime);
       }
     }
 

@@ -29,6 +29,7 @@
       objectivesSummary: document.getElementById("hud-objectives-summary"),
       timerValue: document.getElementById("hud-timer"),
       pauseButton: document.getElementById("btn-hud-pause"),
+      targetButton: document.getElementById("btn-hud-target"),
       resetButton: document.getElementById("btn-reset"),
       soundButton: document.getElementById("btn-hud-sound"),
       hintButton: document.getElementById("btn-hud-hint"),

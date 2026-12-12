@@ -185,6 +185,16 @@ body {
   box-shadow: 0 0 10px rgba(255, 106, 43, 0.25);
 }
 
+.btn-slate.is-mirror {
+  border-color: #9de0ea;
+  color: #9de0ea;
+  box-shadow: 0 0 10px rgba(157, 224, 234, 0.28);
+}
+
+.btn-slate.hidden {
+  display: none;
+}
+
 .timer-pill .stat-value.is-paused {
   color: var(--text-muted);
 }
