@@ -18,6 +18,7 @@ window.G1350 = window.G1350 || {};
 
       this.embers = [];
       this.smoke = [];
+      this.vignetteCanvas = null;
       this.gears = [
         { xRatio: 0.14, yRatio: 0.3, radius: 92, teeth: 14, speed: 0.18, color: "#3d2f22", rim: "#7a5832" },
         { xRatio: 0.25, yRatio: 0.44, radius: 56, teeth: 10, speed: -0.28, color: "#2d2520", rim: "#634729" },
@@ -93,9 +94,15 @@ window.G1350 = window.G1350 || {};
       this.canvas.width = Math.round(this.width * this.dpr);
       this.canvas.height = Math.round(this.height * this.dpr);
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.vignetteCanvas = null;
     }
 
     loop(timestamp) {
+      if (typeof document !== "undefined" && document.hidden) {
+        this.lastTimestamp = timestamp;
+        this.rafId = requestAnimationFrame(this.loop);
+        return;
+      }
       const rawDt = Math.min((timestamp - this.lastTimestamp) / 1000, 0.05);
       this.lastTimestamp = timestamp;
       const dt = ns.isReducedMotion ? rawDt * 0.2 : rawDt;
@@ -184,27 +191,41 @@ window.G1350 = window.G1350 || {};
       // Blacksmith furnace hearth silhouette at bottom center
       this.drawFurnace(ctx, furnaceX, h, flicker);
 
-      // Floating glowing embers
+      // Floating glowing embers (zero-shadowBuffer two-pass glow)
+      ctx.save();
       for (let i = 0; i < this.embers.length; i += 1) {
         const e = this.embers[i];
         const glow = e.alpha * (0.75 + Math.sin(e.phase * 2) * 0.25);
-        ctx.save();
+        ctx.globalAlpha = glow * 0.24;
+        ctx.fillStyle = "#ff7828";
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.size * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.globalAlpha = glow;
         ctx.fillStyle = e.hue;
-        ctx.shadowColor = "#ff7828";
-        ctx.shadowBlur = 10;
         ctx.beginPath();
         ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
+      ctx.restore();
 
-      // Subtle edge vignette for crisp UI readability
-      const vignette = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-      vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-      vignette.addColorStop(1, "rgba(4, 4, 6, 0.65)");
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, w, h);
+      // Cached edge vignette for crisp UI readability
+      if (!this.vignetteCanvas && typeof document !== "undefined") {
+        const vc = document.createElement("canvas");
+        vc.width = w;
+        vc.height = h;
+        const vctx = vc.getContext("2d");
+        const vignette = vctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+        vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+        vignette.addColorStop(1, "rgba(4, 4, 6, 0.65)");
+        vctx.fillStyle = vignette;
+        vctx.fillRect(0, 0, w, h);
+        this.vignetteCanvas = vc;
+      }
+      if (this.vignetteCanvas) {
+        ctx.drawImage(this.vignetteCanvas, 0, 0, w, h);
+      }
     }
 
     drawGear(ctx, cx, cy, radius, teeth, angle, fillColor, strokeColor) {

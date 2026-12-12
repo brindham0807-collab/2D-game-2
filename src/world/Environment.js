@@ -18,7 +18,77 @@ window.G1350 = window.G1350 || {};
 
       this.embers = [];
       this.smoke = [];
+      this.staticFloorCanvas = null;
+      this.staticDeckCanvas = null;
+      this.wallsCacheCanvas = null;
+      this.wallsCacheKey = "";
+      this.vignetteCanvas = null;
       this.seedParticles();
+    }
+
+    createOffscreenCanvas(width, height) {
+      if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = height;
+      return c;
+    }
+
+    buildStaticCaches() {
+      const { width, height } = this.bounds;
+      const p = this.palette;
+
+      const floorCanvas = this.createOffscreenCanvas(width, height);
+      if (floorCanvas) {
+        const fctx = floorCanvas.getContext("2d");
+        const cavGrad = fctx.createLinearGradient(0, 0, 0, height);
+        cavGrad.addColorStop(0, p.cavernTop);
+        cavGrad.addColorStop(1, p.cavernBottom);
+        fctx.fillStyle = cavGrad;
+        fctx.fillRect(0, 0, width, height);
+
+        const outerGlow = fctx.createRadialGradient(width * 0.5, height * 0.55, 160, width * 0.5, height * 0.55, width * 0.65);
+        outerGlow.addColorStop(0, "rgba(0, 0, 0, 0)");
+        outerGlow.addColorStop(1, "rgba(255, 92, 26, 0.14)");
+        fctx.fillStyle = outerGlow;
+        fctx.fillRect(0, 0, width, height);
+
+        this.renderPipes(fctx, this.theme.pipes || []);
+        this.renderChamberFloor(fctx, 40, 40, width - 80, height - 80);
+        this.staticFloorCanvas = floorCanvas;
+      }
+
+      const deckCanvas = this.createOffscreenCanvas(width, height);
+      if (deckCanvas) {
+        const dctx = deckCanvas.getContext("2d");
+        this.renderWalkways(dctx, this.theme.walkways || []);
+        this.renderPlatforms(dctx, this.theme.platforms || []);
+        this.renderProps(dctx, this.theme.props || []);
+        dctx.save();
+        dctx.fillStyle = "rgba(243, 234, 216, 0.18)";
+        dctx.font = "600 12px 'Segoe UI', sans-serif";
+        dctx.fillText(this.levelName.toUpperCase(), 72, 468);
+        dctx.restore();
+        this.staticDeckCanvas = deckCanvas;
+      }
+
+      const vigCanvas = this.createOffscreenCanvas(width, height);
+      if (vigCanvas) {
+        const vctx = vigCanvas.getContext("2d");
+        const vignette = vctx.createRadialGradient(
+          width * 0.5,
+          height * 0.5,
+          height * 0.38,
+          width * 0.5,
+          height * 0.5,
+          width * 0.68
+        );
+        vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+        vignette.addColorStop(1, "rgba(4, 4, 6, 0.36)");
+        vctx.fillStyle = vignette;
+        vctx.fillRect(0, 0, width, height);
+        this.vignetteCanvas = vigCanvas;
+      }
     }
 
     seedParticles() {
@@ -125,53 +195,51 @@ window.G1350 = window.G1350 || {};
      * chasms with deep mechanical gears, metallic walkways, furnaces, and props.
      */
     renderBackground(ctx) {
+      if (!this.staticFloorCanvas) {
+        this.buildStaticCaches();
+      }
       const { width, height } = this.bounds;
-      const p = this.palette;
 
-      // 1. Deep subterranean cavern backdrop (surrounding chasms outside main chamber)
-      const cavGrad = ctx.createLinearGradient(0, 0, 0, height);
-      cavGrad.addColorStop(0, p.cavernTop);
-      cavGrad.addColorStop(1, p.cavernBottom);
-      ctx.fillStyle = cavGrad;
-      ctx.fillRect(0, 0, width, height);
+      // 1. Static cavern, pipes & flagstone workshop floor (cached offscreen)
+      if (this.staticFloorCanvas) {
+        ctx.drawImage(this.staticFloorCanvas, 0, 0, width, height);
+      }
 
-      // Subtle chasm ember mist in outer abyss
-      const outerGlow = ctx.createRadialGradient(width * 0.5, height * 0.55, 160, width * 0.5, height * 0.55, width * 0.65);
-      outerGlow.addColorStop(0, "rgba(0, 0, 0, 0)");
-      outerGlow.addColorStop(1, "rgba(255, 92, 26, 0.14)");
-      ctx.fillStyle = outerGlow;
-      ctx.fillRect(0, 0, width, height);
-
-      // 2. Outer cavern pipes & background gears
-      this.renderPipes(ctx, this.theme.pipes || []);
+      // 2. Animated cavern gears & deep interior chasms
       this.renderBackgroundGears(ctx, this.theme.bgGears || []);
-
-      // 3. Elevated stone workshop floor (x: 40..920, y: 40..500)
-      this.renderChamberFloor(ctx, 40, 40, width - 80, height - 80);
-
-      // 4. Deep interior chasms (with recessed gears & magma glow)
       this.renderChasms(ctx, this.theme.chasms || []);
 
-      // 5. Metallic walkways and raised machinery platforms
-      this.renderWalkways(ctx, this.theme.walkways || []);
-      this.renderPlatforms(ctx, this.theme.platforms || []);
+      // 3. Cached metallic walkways, raised machinery platforms & chamber props
+      if (this.staticDeckCanvas) {
+        ctx.drawImage(this.staticDeckCanvas, 0, 0, width, height);
+      }
 
-      // 6. Glowing furnace(s) and blacksmith equipment props
+      // 4. Animated glowing furnace(s)
       this.renderFurnaces(ctx, this.theme.furnaces || []);
-      this.renderProps(ctx, this.theme.props || []);
-
-      // 7. Subtle chamber sector stamp
-      ctx.save();
-      ctx.fillStyle = "rgba(243, 234, 216, 0.18)";
-      ctx.font = "600 12px 'Segoe UI', sans-serif";
-      ctx.fillText(this.levelName.toUpperCase(), 72, 468);
-      ctx.restore();
     }
 
     /**
-     * Midground Structure Layer: dark stone walls with industrial bronze brackets.
+     * Midground Structure Layer: dark stone walls with industrial bronze brackets (cached).
      */
     renderWalls(ctx, walls) {
+      if (!walls || walls.length === 0) return;
+      const key = `${this.bounds.width}x${this.bounds.height}:${walls.length}`;
+      if (!this.wallsCacheCanvas || this.wallsCacheKey !== key) {
+        const cache = this.createOffscreenCanvas(this.bounds.width, this.bounds.height);
+        if (cache) {
+          this.drawWallsUncached(cache.getContext("2d"), walls);
+          this.wallsCacheCanvas = cache;
+          this.wallsCacheKey = key;
+        }
+      }
+      if (this.wallsCacheCanvas) {
+        ctx.drawImage(this.wallsCacheCanvas, 0, 0);
+      } else {
+        this.drawWallsUncached(ctx, walls);
+      }
+    }
+
+    drawWallsUncached(ctx, walls) {
       const p = this.palette;
 
       for (let i = 0; i < walls.length; i += 1) {
@@ -243,37 +311,34 @@ window.G1350 = window.G1350 || {};
         ctx.fill();
       }
 
-      // Floating glowing orange and golden embers
-      for (let i = 0; i < this.embers.length; i += 1) {
-        const e = this.embers[i];
-        const t = e.life / e.maxLife;
-        const alpha = Math.sin(t * Math.PI) * 0.85;
-        if (alpha <= 0.02) continue;
-
+      // Floating glowing orange and golden embers (shadowBlur-free halo + core pass)
+      if (this.embers.length > 0) {
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = e.color;
-        ctx.shadowColor = "#ff7828";
-        ctx.shadowBlur = 8;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
-        ctx.fill();
+        for (let i = 0; i < this.embers.length; i += 1) {
+          const e = this.embers[i];
+          const t = e.life / e.maxLife;
+          const alpha = Math.sin(t * Math.PI) * 0.85;
+          if (alpha <= 0.02) continue;
+
+          ctx.globalAlpha = alpha * 0.25;
+          ctx.fillStyle = "#ff7828";
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size * 2.35, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = e.color;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
-      // Subtle atmospheric perimeter shadow vignette (keeps center crisp & bright)
-      const vignette = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.5,
-        height * 0.38,
-        width * 0.5,
-        height * 0.5,
-        width * 0.68
-      );
-      vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-      vignette.addColorStop(1, "rgba(4, 4, 6, 0.36)");
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, width, height);
+      // Cached atmospheric perimeter vignette
+      if (this.vignetteCanvas) {
+        ctx.drawImage(this.vignetteCanvas, 0, 0, width, height);
+      }
     }
 
     renderChamberFloor(ctx, x, y, width, height) {

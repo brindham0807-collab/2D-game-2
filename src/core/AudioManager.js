@@ -53,8 +53,23 @@ window.G1350 = window.G1350 || {};
       this.hasUserInteracted = false;
       this.isMusicStarted = false;
       this.isMusicPaused = false;
+      this.wasPausedByVisibility = false;
       this.currentMood = "menu"; // "menu" | "gameplay" | "victory"
       this.cooldowns = new Map();
+
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) {
+            if (this.isMusicStarted && !this.isMusicPaused) {
+              this.wasPausedByVisibility = true;
+              this.pauseMusic();
+            }
+          } else if (this.wasPausedByVisibility) {
+            this.wasPausedByVisibility = false;
+            this.resumeMusic();
+          }
+        });
+      }
     }
 
     ensureContext() {
@@ -127,6 +142,7 @@ window.G1350 = window.G1350 || {};
     }
 
     resumeMusic() {
+      this.wasPausedByVisibility = false;
       if (!this.isMusicPaused) return;
       this.isMusicPaused = false;
       this.applyVolumes();
@@ -202,7 +218,14 @@ window.G1350 = window.G1350 || {};
     }
 
     updateSettings(nextSettings) {
-      this.settings = { ...this.settings, ...nextSettings };
+      const merged = { ...this.settings, ...nextSettings };
+      const clamp01 = (v, fallback) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback);
+      merged.soundEnabled = Boolean(merged.soundEnabled);
+      merged.masterVolume = clamp01(merged.masterVolume, 1.0);
+      merged.musicVolume = clamp01(merged.musicVolume, 0.45);
+      merged.sfxVolume = clamp01(merged.sfxVolume, 0.75);
+      merged.reducedMotion = Boolean(merged.reducedMotion);
+      this.settings = merged;
       this.applyVolumes();
     }
 

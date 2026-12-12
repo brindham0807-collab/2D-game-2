@@ -26,6 +26,8 @@ window.G1350 = window.G1350 || {};
       this.impactSparks = [];
       this.particleSpawnTimer = 0;
       this.impactSparkTimer = 0;
+      this._boundWalls = null;
+      this._boundWallsKey = "";
     }
 
     clearPath() {
@@ -44,6 +46,8 @@ window.G1350 = window.G1350 || {};
       this.impactSparks = [];
       this.particleSpawnTimer = 0;
       this.impactSparkTimer = 0;
+      this._boundWalls = null;
+      this._boundWallsKey = "";
     }
 
     /**
@@ -68,13 +72,17 @@ window.G1350 = window.G1350 || {};
       let dx = Math.cos(angle);
       let dy = Math.sin(angle);
 
-      const boundWalls = [
-        { x: -20, y: -20, width: bounds.width + 40, height: 20 },
-        { x: -20, y: bounds.height, width: bounds.width + 40, height: 20 },
-        { x: -20, y: 0, width: 20, height: bounds.height },
-        { x: bounds.width, y: 0, width: 20, height: bounds.height }
-      ];
-      const allWalls = walls.concat(boundWalls);
+      const bwKey = `${bounds.width}x${bounds.height}`;
+      if (!this._boundWalls || this._boundWallsKey !== bwKey) {
+        this._boundWallsKey = bwKey;
+        this._boundWalls = [
+          { x: -20, y: -20, width: bounds.width + 40, height: 20 },
+          { x: -20, y: bounds.height, width: bounds.width + 40, height: 20 },
+          { x: -20, y: 0, width: 20, height: bounds.height },
+          { x: bounds.width, y: 0, width: 20, height: bounds.height }
+        ];
+      }
+      const boundWalls = this._boundWalls;
 
       // Build set of gears already represented by a mounted EnergyReceiver so rays
       // use the receiver's calibrated hitRadius tolerance cleanly.
@@ -90,13 +98,21 @@ window.G1350 = window.G1350 || {};
         let hitKind = null;
         let hitTarget = null;
 
-        // 1. Check walls and chamber bounds
-        for (let i = 0; i < allWalls.length; i += 1) {
-          const hit = Geometry.rayRectIntersection(ox, oy, dx, dy, allWalls[i]);
+        // 1. Check walls and chamber bounds without allocating concatenated array
+        for (let i = 0; i < walls.length; i += 1) {
+          const hit = Geometry.rayRectIntersection(ox, oy, dx, dy, walls[i]);
           if (hit && (!bestHit || hit.t < bestHit.t)) {
             bestHit = hit;
             hitKind = "wall";
-            hitTarget = allWalls[i];
+            hitTarget = walls[i];
+          }
+        }
+        for (let i = 0; i < boundWalls.length; i += 1) {
+          const hit = Geometry.rayRectIntersection(ox, oy, dx, dy, boundWalls[i]);
+          if (hit && (!bestHit || hit.t < bestHit.t)) {
+            bestHit = hit;
+            hitKind = "wall";
+            hitTarget = boundWalls[i];
           }
         }
 

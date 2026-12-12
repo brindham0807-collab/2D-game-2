@@ -21,6 +21,22 @@ window.G1350 = window.G1350 || {};
       this.currentHint = "";
     }
 
+    setText(el, text) {
+      if (!el) return;
+      const str = String(text);
+      if (el.textContent !== str) {
+        el.textContent = str;
+      }
+    }
+
+    setClass(el, className, active) {
+      if (!el) return;
+      const want = Boolean(active);
+      if (el.classList.contains(className) !== want) {
+        el.classList.toggle(className, want);
+      }
+    }
+
     bindActions({
       onPauseToggle,
       onResume,
@@ -83,56 +99,51 @@ window.G1350 = window.G1350 || {};
       if (!telemetry) return;
 
       // 1. Level info
-      if (this.el.levelValue) {
-        this.el.levelValue.textContent = `${telemetry.levelNumber} / ${totalPlannedLevels}`;
-      }
-      if (this.el.levelName) {
-        this.el.levelName.textContent = telemetry.levelName;
-      }
-      if (this.el.objectiveText) {
-        this.el.objectiveText.textContent = telemetry.objective;
-      }
+      this.setText(this.el.levelValue, `${telemetry.levelNumber} / ${totalPlannedLevels}`);
+      this.setText(this.el.levelName, telemetry.levelName);
+      this.setText(this.el.objectiveText, telemetry.objective);
       this.currentHint = telemetry.hint;
-      if (this.el.hintText && this.el.hintText.textContent !== telemetry.hint) {
-        this.el.hintText.textContent = telemetry.hint;
-      }
+      this.setText(this.el.hintText, telemetry.hint);
 
       // 2. Theodolite info
       if (this.el.bearingValue) {
-        this.el.bearingValue.textContent = telemetry.bearingText;
-        this.el.bearingValue.classList.toggle("is-aligned", telemetry.isAligned);
+        this.setText(this.el.bearingValue, telemetry.bearingText);
+        this.setClass(this.el.bearingValue, "is-aligned", telemetry.isAligned);
       }
       if (this.el.rotationDirValue) {
-        this.el.rotationDirValue.textContent = `${telemetry.rotationSymbol} ${telemetry.rotationDirection}`;
-        this.el.rotationDirValue.classList.toggle("is-active", telemetry.rotationDirection !== "HOLD");
+        this.setText(this.el.rotationDirValue, `${telemetry.rotationSymbol} ${telemetry.rotationDirection}`);
+        this.setClass(this.el.rotationDirValue, "is-active", telemetry.rotationDirection !== "HOLD");
       }
       if (this.el.scopeStateValue) {
-        this.el.scopeStateValue.textContent = telemetry.scopeLabel;
-        this.el.scopeStateValue.classList.toggle("is-aligned", telemetry.isAligned);
-        this.el.scopeStateValue.classList.toggle("is-misaligned", telemetry.scopeMisaligned);
-        this.el.scopeStateValue.classList.toggle(
+        this.setText(this.el.scopeStateValue, telemetry.scopeLabel);
+        this.setClass(this.el.scopeStateValue, "is-aligned", telemetry.isAligned);
+        this.setClass(this.el.scopeStateValue, "is-misaligned", telemetry.scopeMisaligned);
+        this.setClass(
+          this.el.scopeStateValue,
           "is-active",
           telemetry.scopeActivated && !telemetry.isAligned && !telemetry.scopeMisaligned
         );
       }
       if (this.el.alignmentBadge) {
-        this.el.alignmentBadge.textContent = telemetry.isAligned ? "ALIGNED" : "UNALIGNED";
-        this.el.alignmentBadge.classList.toggle("is-aligned", telemetry.isAligned);
+        this.setText(this.el.alignmentBadge, telemetry.isAligned ? "ALIGNED" : "UNALIGNED");
+        this.setClass(this.el.alignmentBadge, "is-aligned", telemetry.isAligned);
       }
 
       // 3. Laser info
       if (this.el.laserStatusValue) {
-        this.el.laserStatusValue.textContent = telemetry.laserStatus;
-        this.el.laserStatusValue.classList.toggle("is-aligned", telemetry.laserStatus === "LOCKED");
-        this.el.laserStatusValue.classList.toggle(
+        this.setText(this.el.laserStatusValue, telemetry.laserStatus);
+        this.setClass(this.el.laserStatusValue, "is-aligned", telemetry.laserStatus === "LOCKED");
+        this.setClass(
+          this.el.laserStatusValue,
           "is-misaligned",
           telemetry.laserStatus === "MISALIGNED" || telemetry.laserStatus === "BLOCKED"
         );
-        this.el.laserStatusValue.classList.toggle("is-active", telemetry.laserStatus === "CHARGING");
+        this.setClass(this.el.laserStatusValue, "is-active", telemetry.laserStatus === "CHARGING");
       }
       if (this.el.receiversValue) {
-        this.el.receiversValue.textContent = `${telemetry.activeReceivers} / ${telemetry.totalReceivers}`;
-        this.el.receiversValue.classList.toggle(
+        this.setText(this.el.receiversValue, `${telemetry.activeReceivers} / ${telemetry.totalReceivers}`);
+        this.setClass(
+          this.el.receiversValue,
           "is-aligned",
           telemetry.totalReceivers > 0 && telemetry.activeReceivers === telemetry.totalReceivers
         );
@@ -196,14 +207,14 @@ window.G1350 = window.G1350 || {};
       }
 
       if (this.el.scoreValue) {
-        this.el.scoreValue.textContent = (telemetry.score || 0).toLocaleString();
-        this.el.scoreValue.classList.toggle("is-active", (telemetry.score || 0) > 0);
+        this.setText(this.el.scoreValue, (telemetry.score || 0).toLocaleString());
+        this.setClass(this.el.scoreValue, "is-active", (telemetry.score || 0) > 0);
       }
       if (this.el.mistakesValue) {
         const mCount = telemetry.mistakes || 0;
-        this.el.mistakesValue.textContent = String(mCount);
-        this.el.mistakesValue.classList.toggle("is-misaligned", mCount > 0);
-        this.el.mistakesValue.classList.toggle("is-aligned", mCount === 0);
+        this.setText(this.el.mistakesValue, String(mCount));
+        this.setClass(this.el.mistakesValue, "is-misaligned", mCount > 0);
+        this.setClass(this.el.mistakesValue, "is-aligned", mCount === 0);
       }
 
       // 4c. Mirror/Scope control target button (shown on levels with rotating mirrors)
@@ -231,21 +242,27 @@ window.G1350 = window.G1350 || {};
 
       // 5. Progress bar & objectives
       if (this.el.progressFill) {
-        this.el.progressFill.style.width = `${telemetry.progressPct}%`;
-        this.el.progressFill.classList.toggle("is-complete", telemetry.progressPct >= 100);
+        const widthStr = `${telemetry.progressPct}%`;
+        if (this.el.progressFill.style.width !== widthStr) {
+          this.el.progressFill.style.width = widthStr;
+        }
+        this.setClass(this.el.progressFill, "is-complete", telemetry.progressPct >= 100);
       }
       if (this.el.progressBar) {
-        this.el.progressBar.setAttribute("aria-valuenow", String(telemetry.progressPct));
+        const pctStr = String(telemetry.progressPct);
+        if (this.el.progressBar.getAttribute("aria-valuenow") !== pctStr) {
+          this.el.progressBar.setAttribute("aria-valuenow", pctStr);
+        }
       }
-      if (this.el.objectivesSummary) {
-        this.el.objectivesSummary.textContent =
-          `${telemetry.completedObjectives} / ${telemetry.totalObjectives} Objectives • ${telemetry.remainingObjectives} Remaining (${telemetry.progressPct}%)`;
-      }
+      this.setText(
+        this.el.objectivesSummary,
+        `${telemetry.completedObjectives} / ${telemetry.totalObjectives} Objectives • ${telemetry.remainingObjectives} Remaining (${telemetry.progressPct}%)`
+      );
 
       // 6. Timer
       if (this.el.timerValue) {
-        this.el.timerValue.textContent = formatTime(telemetry.elapsedSeconds);
-        this.el.timerValue.classList.toggle("is-paused", isPaused);
+        this.setText(this.el.timerValue, formatTime(telemetry.elapsedSeconds));
+        this.setClass(this.el.timerValue, "is-paused", isPaused);
       }
 
       // 7. Buttons

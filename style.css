@@ -1623,7 +1623,7 @@ body {
   }
 
   .canvas-frame {
-    width: min(100%, calc((100dvh - 146px) * 16 / 9), 960px);
+    width: min(100%, calc((100dvh - 156px) * 16 / 9), 960px);
   }
 
   .hud-bar {
@@ -1654,4 +1654,14 @@ body {
     padding: 7px 10px;
     font-size: 0.72rem;
   }
+}
+
+.btn:focus-visible,
+.menu-btn:focus-visible,
+.level-card:focus-visible,
+.touch-btn:focus-visible,
+.toggle-btn:focus-visible,
+.tutorial-skip-link:focus-visible {
+  outline: 2px solid var(--ember-glow);
+  outline-offset: 2px;
 }

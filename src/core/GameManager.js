@@ -324,6 +324,20 @@ window.G1350 = window.G1350 || {};
       window.addEventListener("resize", this.handleResize);
       window.addEventListener("keydown", this.handleKeyDown);
       window.addEventListener("keyup", this.handleKeyUp);
+      window.addEventListener("blur", () => {
+        this.clearInput();
+        this.isPointerAiming = false;
+      });
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) {
+            this.clearInput();
+            this.isPointerAiming = false;
+          } else {
+            this.lastTimestamp = performance.now();
+          }
+        });
+      }
 
       if (this.hudManager) {
         this.hudManager.bindActions({
@@ -584,6 +598,11 @@ window.G1350 = window.G1350 || {};
 
     loop(timestamp) {
       if (!this.isRunning) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        this.lastTimestamp = timestamp;
+        this.rafId = requestAnimationFrame(this.loop);
+        return;
+      }
       const rawDt = (timestamp - this.lastTimestamp) / 1000;
       this.lastTimestamp = timestamp;
       const dt = Math.min(rawDt, 0.05);
