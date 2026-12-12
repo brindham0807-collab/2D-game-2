@@ -56,6 +56,22 @@ window.G1350 = window.G1350 || {};
     },
 
     /**
+     * Shortest Euclidean distance from point (px, py) to segment (x1,y1)-(x2,y2).
+     */
+    pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+      const vx = x2 - x1;
+      const vy = y2 - y1;
+      const lenSq = vx * vx + vy * vy;
+      if (lenSq <= EPSILON) {
+        return Math.hypot(px - x1, py - y1);
+      }
+      const t = this.clamp(((px - x1) * vx + (py - y1) * vy) / lenSq, 0, 1);
+      const projX = x1 + vx * t;
+      const projY = y1 + vy * t;
+      return Math.hypot(px - projX, py - projY);
+    },
+
+    /**
      * Pushes a circle entity out of an axis-aligned rectangle if overlapping.
      */
     resolveCircleRect(entity, rect) {

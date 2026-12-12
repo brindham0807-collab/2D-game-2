@@ -60,7 +60,7 @@ window.G1350 = window.G1350 || {};
 
     2: {
       id: 2,
-      title: "Complex Forge",
+      title: "Complex Forge — The Moving Ashes",
       palette: {
         cavernTop: "#0a080a",
         cavernBottom: "#1d1009",
@@ -69,35 +69,42 @@ window.G1350 = window.G1350 || {};
         stoneFill: "#2c2b34",
         stoneRim: "#5c5968",
         bronzeTrim: "#b57b3a",
-        chasmGlow: "rgba(255, 96, 28, 0.42)"
+        chasmGlow: "rgba(255, 96, 28, 0.44)"
       },
       chasms: [
-        { x: 290, y: 58, width: 76, height: 424 },
-        { x: 600, y: 58, width: 76, height: 424 }
+        { x: 280, y: 58, width: 410, height: 424 }
       ],
       walkways: [
-        { x: 280, y: 150, width: 96, height: 76, orientation: "horizontal" },
-        { x: 590, y: 310, width: 96, height: 76, orientation: "horizontal" }
+        { x: 272, y: 244, width: 426, height: 56, orientation: "horizontal", isViaduct: true }
       ],
-      platforms: [],
+      platforms: [
+        { x: 74, y: 204, width: 170, height: 136, label: "EMITTER DECK" },
+        { x: 368, y: 105, width: 236, height: 130, label: "GEAR TRAIN" },
+        { x: 716, y: 256, width: 136, height: 136, label: "RECEIVER DECK" }
+      ],
       furnaces: [
-        { x: 150, y: 58, width: 112, height: 42, orientation: "top" },
-        { x: 810, y: 58, width: 112, height: 42, orientation: "top" }
+        { x: 165, y: 58, width: 112, height: 42, orientation: "top" },
+        { x: 805, y: 58, width: 112, height: 42, orientation: "top" }
       ],
       props: [
-        { type: "anvil", x: 110, y: 170 },
-        { type: "trough", x: 845, y: 170 }
+        { type: "bellows", x: 92, y: 122 },
+        { type: "anvil", x: 114, y: 422 },
+        { type: "trough", x: 842, y: 145 },
+        { type: "workbench", x: 785, y: 440 }
       ],
       bgGears: [
-        { x: 328, y: 330, radius: 56, teeth: 12, speed: 0.24 },
-        { x: 638, y: 175, radius: 56, teeth: 12, speed: -0.24 }
+        { x: 360, y: 360, radius: 58, teeth: 12, speed: 0.24 },
+        { x: 560, y: 370, radius: 66, teeth: 14, speed: -0.22 },
+        { x: 470, y: 125, radius: 44, teeth: 10, speed: 0.18 }
       ],
       pipes: [
-        { points: [[150, 58], [150, 20], [810, 20], [810, 58]] }
+        { points: [[165, 58], [165, 20], [805, 20], [805, 58]] },
+        { points: [[70, 500], [70, 522], [280, 522]] },
+        { points: [[690, 522], [890, 522], [890, 500]] }
       ],
       chains: [
-        { x: 270, y1: 0, y2: 72 },
-        { x: 696, y1: 0, y2: 72 }
+        { x: 265, y1: 0, y2: 72 },
+        { x: 705, y1: 0, y2: 72 }
       ]
     },
 

@@ -34,6 +34,7 @@ window.G1350 = window.G1350 || {};
 
       this.exitUnlocked = false;
       this.forgeActivated = false;
+      this.winTriggered = false;
       this.completionTimer = 0;
       this.status = "playing"; // "playing" | "hazard_hit" | "complete"
       this.elapsedTime = 0;
@@ -95,6 +96,7 @@ window.G1350 = window.G1350 || {};
       }
       this.exitUnlocked = false;
       this.forgeActivated = false;
+      this.winTriggered = false;
       this.completionTimer = 0;
       this.status = "playing";
       this.elapsedTime = 0;
@@ -162,10 +164,13 @@ window.G1350 = window.G1350 || {};
         emitter.laser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
       }
 
+      const allRingsAlignedNow = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
+
       let activeReceiversCount = 0;
       const receiverByGearId = new Map();
       for (let i = 0; i < this.receivers.length; i += 1) {
         const rec = this.receivers[i];
+        rec.isLocked = rec.requiresAlignedRings && !allRingsAlignedNow;
         const hits = receiverHitCounts.get(rec) || 0;
         const result = rec.update(dt, hits);
         if (result.newlyActivated && typeof this.onReceiverActivate === "function") {
@@ -176,6 +181,9 @@ window.G1350 = window.G1350 || {};
           receiverByGearId.set(rec.linkedGearId, rec);
         }
       }
+
+      // Update hazard proximity warnings and laser interception flags
+      this.updateHazardWarnings();
 
       // Update optical receptor gear charges before propagating mechanical momentum
       for (let i = 0; i < this.gears.length; i += 1) {
@@ -209,6 +217,12 @@ window.G1350 = window.G1350 || {};
       this.exitUnlocked = this.forgeActivated;
 
       if (this.forgeActivated && this.config.winOnForgeActivated) {
+        this.winTriggered = true;
+      }
+
+      if (this.winTriggered && this.config.winOnForgeActivated) {
+        this.forgeActivated = true;
+        this.exitUnlocked = true;
         const delay = typeof this.config.completionDelay === "number" ? this.config.completionDelay : 0.85;
         this.completionTimer += dt;
         if (this.completionTimer >= delay) {
@@ -251,6 +265,64 @@ window.G1350 = window.G1350 || {};
 
     getActiveTheodolite() {
       return this.theodolites.find((t) => t.isPlayerNear) || this.theodolites[0] || null;
+    }
+
+    updateHazardWarnings() {
+      const activeBeams = [];
+      for (let i = 0; i < this.theodolites.length; i += 1) {
+        const theo = this.theodolites[i];
+        if (theo.isActivated) activeBeams.push(theo.laser);
+        else activeBeams.push(theo.aimBeam);
+      }
+      for (let i = 0; i < this.emitters.length; i += 1) {
+        if (this.emitters[i].isActivated) activeBeams.push(this.emitters[i].laser);
+      }
+
+      for (let i = 0; i < this.hazards.length; i += 1) {
+        const hazard = this.hazards[i];
+        hazard.isInterceptingBeam = false;
+        hazard.isApproachingCritical = false;
+        if (!hazard.isActive) continue;
+
+        // Check interception or proximity to active beams / sightlines
+        for (let b = 0; b < activeBeams.length; b += 1) {
+          const beam = activeBeams[b];
+          if (beam.blockedByHazard === hazard) {
+            hazard.isInterceptingBeam = true;
+            hazard.isApproachingCritical = true;
+            break;
+          }
+          for (let s = 0; s < beam.segments.length; s += 1) {
+            const seg = beam.segments[s];
+            const dist = Geometry.pointToSegmentDistance(hazard.x, hazard.y, seg.x1, seg.y1, seg.x2, seg.y2);
+            if (dist <= (hazard.warningRadius || 68)) {
+              hazard.isApproachingCritical = true;
+            }
+          }
+        }
+
+        // Also warn if approaching receivers or gears
+        if (!hazard.isApproachingCritical) {
+          for (let r = 0; r < this.receivers.length; r += 1) {
+            const rec = this.receivers[r];
+            if (Geometry.distance(hazard.x, hazard.y, rec.x, rec.y) <= hazard.radius + rec.radius + 36) {
+              hazard.isApproachingCritical = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    getHazardStatusLabel() {
+      if (this.hazards.length === 0) return "NONE";
+      for (let i = 0; i < this.hazards.length; i += 1) {
+        if (this.hazards[i].isInterceptingBeam) return "BLOCKED";
+      }
+      for (let i = 0; i < this.hazards.length; i += 1) {
+        if (this.hazards[i].isApproachingCritical) return "WARNING";
+      }
+      return "CLEAR";
     }
 
     aimActiveTheodolite(worldX, worldY) {
@@ -406,6 +478,7 @@ window.G1350 = window.G1350 || {};
         gearEngaged,
         gearSyncLabel,
         mechanicalProgressPct,
+        hazardStatus: this.getHazardStatusLabel(),
         completedObjectives,
         totalObjectives,
         remainingObjectives,

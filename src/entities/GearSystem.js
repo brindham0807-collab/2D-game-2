@@ -283,6 +283,8 @@ window.G1350 = window.G1350 || {};
     renderConnections(ctx, elapsedTime = 0) {
       ctx.save();
 
+      // Suppress duplicate overlapping "MOMENTUM TRANSFERRED" labels on adjacent edges
+      const shownLabelPoints = [];
       for (let i = 0; i < this.connections.length; i += 1) {
         const edge = this.connections[i];
         const { gearA, gearB, contactX, contactY, isEngaged, feedbackTimer } = edge;
@@ -310,15 +312,21 @@ window.G1350 = window.G1350 || {};
 
         // Visual feedback text when gears engage & transfer momentum
         if (feedbackTimer > 0) {
-          const alpha = Math.min(1, feedbackTimer / 0.6);
-          const labelY = Math.max(gearA.y, gearB.y) + Math.max(gearA.radius, gearB.radius) + 18;
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.font = "700 9px 'Segoe UI', sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#ffd27d";
-          ctx.fillText("MOMENTUM TRANSFERRED", contactX, labelY);
-          ctx.restore();
+          const tooClose = shownLabelPoints.some(
+            (pt) => Math.abs(pt.x - contactX) < 120 && Math.abs(pt.y - contactY) < 40
+          );
+          if (!tooClose) {
+            shownLabelPoints.push({ x: contactX, y: contactY });
+            const alpha = Math.min(1, feedbackTimer / 0.6);
+            const labelY = Math.max(gearA.y, gearB.y) + Math.max(gearA.radius, gearB.radius) + 18;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.font = "700 9px 'Segoe UI', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#ffd27d";
+            ctx.fillText("MOMENTUM TRANSFERRED", contactX, labelY);
+            ctx.restore();
+          }
         }
       }
 

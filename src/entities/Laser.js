@@ -19,6 +19,7 @@ window.G1350 = window.G1350 || {};
       this.hitReceivers = new Set();
       this.hitTargetAreas = new Set();
       this.hitMirrors = [];
+      this.blockedByHazard = null;
       this.terminalPoint = null;
 
       this.beamParticles = [];
@@ -33,6 +34,7 @@ window.G1350 = window.G1350 || {};
       this.hitReceivers.clear();
       this.hitTargetAreas.clear();
       this.hitMirrors = [];
+      this.blockedByHazard = null;
       this.terminalPoint = null;
     }
 
@@ -184,7 +186,11 @@ window.G1350 = window.G1350 || {};
             dy,
             length: this.maxDistance
           });
-          this.terminalPoint = { x: ex, y: ey, kind: "limit", nx: -dx, ny: -dy };
+          if (hitKind === "hazard") {
+          this.blockedByHazard = hitTarget;
+        }
+
+        this.terminalPoint = { x: ex, y: ey, kind: "limit", nx: -dx, ny: -dy };
           break;
         }
 
@@ -202,7 +208,11 @@ window.G1350 = window.G1350 || {};
           if (hitTarget.acceptsBeam(this.hitTargetAreas)) {
             this.hitReceivers.add(hitTarget);
           }
-          this.terminalPoint = {
+          if (hitKind === "hazard") {
+          this.blockedByHazard = hitTarget;
+        }
+
+        this.terminalPoint = {
             x: bestHit.x,
             y: bestHit.y,
             kind: "receiver",
@@ -214,7 +224,11 @@ window.G1350 = window.G1350 || {};
 
         if (hitKind === "gear" && hitTarget) {
           this.hitGears.add(hitTarget);
-          this.terminalPoint = {
+          if (hitKind === "hazard") {
+          this.blockedByHazard = hitTarget;
+        }
+
+        this.terminalPoint = {
             x: bestHit.x,
             y: bestHit.y,
             kind: "gear",
@@ -232,6 +246,10 @@ window.G1350 = window.G1350 || {};
           dx = reflected.dx;
           dy = reflected.dy;
           continue;
+        }
+
+        if (hitKind === "hazard") {
+          this.blockedByHazard = hitTarget;
         }
 
         this.terminalPoint = {

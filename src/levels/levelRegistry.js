@@ -16,10 +16,10 @@ window.G1350 = window.G1350 || {};
     },
     {
       id: 2,
-      title: "Crucible Mirror",
-      description: "Redirect the ember beam across angled brass reflectors past twin steam vents.",
-      objective: "Reflect the ember laser off angled mirrors to power the coupled gears.",
-      hint: "Angle the Theodolite toward the brass reflector so the bounced beam hits the receptor gear and drives the coupled gear train."
+      title: "The Moving Ashes",
+      description: "Synchronize coupled gears and puzzle rings while timing your ember beam past moving dying charcoal drafts.",
+      objective: "Power the coupled gears to synchronize both puzzle rings, then align the laser past moving charcoal drafts to activate the main receiver.",
+      hint: "First aim upward-right (~337°) at the bronze Drive Gear between Draft 1's sweeps until both Puzzle Rings lock into alignment. Then aim downward-right (~004°) past Draft 2 to charge the main Forge Receiver."
     },
     {
       id: 3,

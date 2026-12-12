@@ -4,12 +4,14 @@ window.G1350 = window.G1350 || {};
   const { Geometry } = ns;
 
   /**
-   * Environmental hazard (steam vent or ember fissure).
-   * Can be static or cycle on a timer, and optionally block optical beams.
+   * Environmental hazard: static/timed Thermal Vent OR smooth patrolling
+   * Moving Charcoal Draft along a predefined waypoint path with smoky/ember visuals,
+   * beam blocking/disruption, and proximity warning indicators.
    */
   class Hazard {
     constructor({
       id = "hazard-1",
+      kind = "vent", // "vent" | "charcoal_draft"
       x,
       y,
       radius = 24,
@@ -17,29 +19,78 @@ window.G1350 = window.G1350 || {};
       activeRatio = 1,
       phaseOffset = 0,
       blocksBeam = false,
+      disruptsLaser = false,
+      waypoints = null,
+      speed = 60,
+      patrolPhase = 0,
+      warningRadius = 68,
       label = "Thermal Vent"
     }) {
       this.id = id;
+      this.kind = kind;
+      this.spawnX = x;
+      this.spawnY = y;
       this.x = x;
       this.y = y;
       this.radius = radius;
       this.cyclePeriod = cyclePeriod;
       this.activeRatio = activeRatio;
       this.phaseOffset = phaseOffset;
-      this.blocksBeam = blocksBeam;
+      this.blocksBeam = blocksBeam || kind === "charcoal_draft";
+      this.disruptsLaser = disruptsLaser || kind === "charcoal_draft";
+      this.waypoints = Array.isArray(waypoints) && waypoints.length >= 2
+        ? waypoints.map((wp) => ({ x: wp.x, y: wp.y }))
+        : null;
+      this.speed = speed;
+      this.patrolPhase = patrolPhase;
+      this.warningRadius = warningRadius;
       this.label = label;
+
       this.timer = 0;
       this.isActive = true;
+      this.isApproachingCritical = false;
+      this.isInterceptingBeam = false;
+      this.smokeParticles = [];
+      this.smokeTimer = 0;
+
+      this.totalPathLength = this.computePathLength();
+      this.updatePatrolPosition();
+    }
+
+    computePathLength() {
+      if (!this.waypoints) return 0;
+      let len = 0;
+      for (let i = 1; i < this.waypoints.length; i += 1) {
+        len += Geometry.distance(
+          this.waypoints[i - 1].x,
+          this.waypoints[i - 1].y,
+          this.waypoints[i].x,
+          this.waypoints[i].y
+        );
+      }
+      return len;
     }
 
     reset() {
       this.timer = 0;
+      this.x = this.spawnX;
+      this.y = this.spawnY;
+      this.isApproachingCritical = false;
+      this.isInterceptingBeam = false;
+      this.smokeParticles = [];
+      this.smokeTimer = 0;
       this.updateActiveState();
+      this.updatePatrolPosition();
     }
 
     update(dt) {
       this.timer += dt;
       this.updateActiveState();
+      this.updatePatrolPosition();
+
+      if (this.kind === "charcoal_draft") {
+        this.updateSmokeParticles(dt);
+      }
     }
 
     updateActiveState() {
@@ -51,12 +102,182 @@ window.G1350 = window.G1350 || {};
       this.isActive = phase < this.activeRatio;
     }
 
+    /**
+     * Deterministic smooth ping-pong movement along predefined waypoints.
+     */
+    updatePatrolPosition() {
+      if (!this.waypoints || this.totalPathLength <= 0 || this.speed <= 0) return;
+
+      const oneWaySec = this.totalPathLength / this.speed;
+      const cycleSec = oneWaySec * 2;
+      const rawPhase = ((this.timer + this.patrolPhase * cycleSec) % cycleSec) / cycleSec;
+      const pingPong = rawPhase <= 0.5 ? rawPhase * 2 : (1 - rawPhase) * 2;
+
+      // Smooth cosine easing at turnaround endpoints while keeping speed predictable
+      const eased = 0.5 - 0.5 * Math.cos(pingPong * Math.PI);
+      let targetDist = eased * this.totalPathLength;
+
+      for (let i = 1; i < this.waypoints.length; i += 1) {
+        const p0 = this.waypoints[i - 1];
+        const p1 = this.waypoints[i];
+        const segLen = Geometry.distance(p0.x, p0.y, p1.x, p1.y);
+        if (targetDist <= segLen || i === this.waypoints.length - 1) {
+          const t = segLen > 0 ? Geometry.clamp(targetDist / segLen, 0, 1) : 0;
+          this.x = Geometry.lerp(p0.x, p1.x, t);
+          this.y = Geometry.lerp(p0.y, p1.y, t);
+          break;
+        }
+        targetDist -= segLen;
+      }
+    }
+
+    updateSmokeParticles(dt) {
+      this.smokeTimer -= dt;
+      if (this.smokeTimer <= 0) {
+        this.smokeTimer = 0.06;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * (this.radius * 0.55);
+        this.smokeParticles.push({
+          x: this.x + Math.cos(a) * r,
+          y: this.y + Math.sin(a) * r,
+          vx: (Math.random() - 0.5) * 18,
+          vy: -12 - Math.random() * 18,
+          size: 3 + Math.random() * 4.5,
+          life: 0,
+          maxLife: 0.45 + Math.random() * 0.35,
+          isEmber: Math.random() > 0.52
+        });
+      }
+
+      for (let i = this.smokeParticles.length - 1; i >= 0; i -= 1) {
+        const p = this.smokeParticles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          this.smokeParticles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (!p.isEmber) p.size += dt * 4;
+      }
+    }
+
     hitsPlayer(player) {
       if (!this.isActive) return false;
       return Geometry.circlesOverlap(player.x, player.y, player.radius * 0.8, this.x, this.y, this.radius * 0.82);
     }
 
     render(ctx, elapsedTime) {
+      if (this.kind === "charcoal_draft") {
+        this.renderCharcoalDraft(ctx, elapsedTime);
+        return;
+      }
+      this.renderThermalVent(ctx, elapsedTime);
+    }
+
+    renderCharcoalDraft(ctx, elapsedTime) {
+      ctx.save();
+
+      // 1. Predefined patrol track so player can read the draft's path clearly
+      if (this.waypoints && this.waypoints.length >= 2) {
+        ctx.strokeStyle = this.isApproachingCritical || this.isInterceptingBeam
+          ? "rgba(255, 110, 64, 0.32)"
+          : "rgba(180, 110, 74, 0.2)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(this.waypoints[0].x, this.waypoints[0].y);
+        for (let i = 1; i < this.waypoints.length; i += 1) {
+          ctx.lineTo(this.waypoints[i].x, this.waypoints[i].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Endpoint anchors
+        for (let i = 0; i < this.waypoints.length; i += 1) {
+          ctx.fillStyle = "rgba(255, 128, 64, 0.35)";
+          ctx.beginPath();
+          ctx.arc(this.waypoints[i].x, this.waypoints[i].y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2. Smoky ash & glowing ember wake
+      for (let i = 0; i < this.smokeParticles.length; i += 1) {
+        const p = this.smokeParticles[i];
+        const alpha = 1 - p.life / p.maxLife;
+        ctx.globalAlpha = alpha * (p.isEmber ? 0.9 : 0.42);
+        ctx.fillStyle = p.isEmber ? "#ff8833" : "#221a1c";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.translate(this.x, this.y);
+
+      const pulse = 0.85 + Math.sin(elapsedTime * 10 + this.patrolPhase * 6) * 0.15;
+
+      // 3. Critical-area warning pulse ring
+      if (this.isApproachingCritical || this.isInterceptingBeam) {
+        const warnR = this.radius + 8 + Math.sin(elapsedTime * 14) * 3;
+        ctx.strokeStyle = this.isInterceptingBeam
+          ? "rgba(255, 72, 72, 0.9)"
+          : "rgba(255, 152, 56, 0.78)";
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, warnR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 4. Outer smoky charcoal cloud aura
+      const cloudGrad = ctx.createRadialGradient(0, 0, 3, 0, 0, this.radius * 1.45);
+      cloudGrad.addColorStop(0, `rgba(255, 128, 42, ${0.85 * pulse})`);
+      cloudGrad.addColorStop(0.45, `rgba(214, 48, 34, ${0.65 * pulse})`);
+      cloudGrad.addColorStop(0.75, "rgba(38, 22, 24, 0.72)");
+      cloudGrad.addColorStop(1, "rgba(20, 12, 14, 0)");
+      ctx.fillStyle = cloudGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 5. Rotating dying-charcoal cinder ring
+      ctx.save();
+      ctx.rotate(elapsedTime * 2.2);
+      ctx.fillStyle = "#2b1616";
+      ctx.strokeStyle = this.isInterceptingBeam ? "#ff6854" : "#ff7b36";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing ember cracks inside charcoal core
+      ctx.strokeStyle = "#ffb84d";
+      ctx.lineWidth = 2.2;
+      for (let k = 0; k < 3; k += 1) {
+        const a = (k * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 3, Math.sin(a) * 3);
+        ctx.lineTo(Math.cos(a) * (this.radius * 0.56), Math.sin(a) * (this.radius * 0.56));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 6. Warning label when approaching or blocking beam
+      if (this.isInterceptingBeam || this.isApproachingCritical) {
+        ctx.font = "700 9px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = this.isInterceptingBeam ? "#ff7b7b" : "#ffb870";
+        ctx.fillText(this.isInterceptingBeam ? "BEAM BLOCKED" : "DRAFT NEAR", 0, -this.radius - 13);
+      }
+
+      ctx.restore();
+    }
+
+    renderThermalVent(ctx, elapsedTime) {
       ctx.save();
       ctx.translate(this.x, this.y);
 

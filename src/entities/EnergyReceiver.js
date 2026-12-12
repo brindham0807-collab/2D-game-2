@@ -21,6 +21,8 @@ window.G1350 = window.G1350 || {};
       requiredTargetAreaIds = [],
       linkedGearId = null,
       isGearMounted = false,
+      requiresAlignedRings = false,
+      latchOnActivate = false,
       label = "FORGE RECEIVER"
     }) {
       this.id = id;
@@ -35,6 +37,10 @@ window.G1350 = window.G1350 || {};
       this.requiredTargetAreaIds = requiredTargetAreaIds.slice();
       this.linkedGearId = linkedGearId;
       this.isGearMounted = isGearMounted;
+      this.requiresAlignedRings = Boolean(requiresAlignedRings);
+      this.latchOnActivate = Boolean(latchOnActivate);
+      this.isLocked = this.requiresAlignedRings;
+      this.isLatched = false;
       this.label = label;
 
       this.charge = 0;
@@ -53,6 +59,8 @@ window.G1350 = window.G1350 || {};
       this.charge = 0;
       this.isLit = false;
       this.isActive = false;
+      this.isLocked = this.requiresAlignedRings;
+      this.isLatched = false;
       this.state = "inactive";
       this.beamHits = 0;
       this.glowIntensity = 0;
@@ -78,16 +86,22 @@ window.G1350 = window.G1350 || {};
 
     update(dt, beamCount = 0) {
       const wasActive = this.isActive;
-      this.beamHits = beamCount;
-      this.isLit = beamCount >= this.requiredBeamCount;
+      this.beamHits = this.isLocked ? 0 : beamCount;
+      this.isLit = !this.isLocked && beamCount >= this.requiredBeamCount;
 
-      if (this.isLit) {
+      if (this.latchOnActivate && this.isLatched) {
+        this.charge = 1;
+        this.isLit = true;
+      } else if (this.isLit) {
         this.charge = Geometry.clamp(this.charge + this.chargeRate * dt, 0, 1);
       } else {
         this.charge = Geometry.clamp(this.charge - this.decayRate * dt, 0, 1);
       }
 
       this.isActive = this.charge >= 0.99;
+      if (this.latchOnActivate && this.isActive) {
+        this.isLatched = true;
+      }
 
       if (this.isActive) {
         this.state = "active";
@@ -290,7 +304,7 @@ window.G1350 = window.G1350 || {};
       }
       ctx.globalAlpha = 1;
 
-      // 8. Visual feedback badge ("ENERGY TRANSFERRED" / "ACTIVE" / dim "INACTIVE")
+      // 8. Visual feedback badge ("ENERGY TRANSFERRED" / "ACTIVE" / "SYNC RINGS" / dim "INACTIVE")
       if (this.transferFeedbackTimer > 0) {
         const fade = Math.min(1, this.transferFeedbackTimer / 0.6);
         const rise = (2.6 - this.transferFeedbackTimer) * 6;
@@ -306,14 +320,18 @@ window.G1350 = window.G1350 || {};
         ctx.textAlign = "center";
         ctx.fillStyle = this.isActive
           ? "#7dffb3"
-          : this.isLit
-            ? "#ffcb77"
-            : "rgba(154, 163, 178, 0.58)";
+          : this.isLocked
+            ? "rgba(255, 168, 92, 0.72)"
+            : this.isLit
+              ? "#ffcb77"
+              : "rgba(154, 163, 178, 0.58)";
         const statusText = this.isActive
           ? "ACTIVE"
-          : this.isLit
-            ? `${Math.round(this.charge * 100)}%`
-            : "INACTIVE";
+          : this.isLocked
+            ? "SYNC RINGS"
+            : this.isLit
+              ? `${Math.round(this.charge * 100)}%`
+              : "INACTIVE";
         ctx.fillText(statusText, 0, this.hitRadius + 13);
       }
 

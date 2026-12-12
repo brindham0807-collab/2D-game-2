@@ -143,6 +143,15 @@ window.G1350 = window.G1350 || {};
         );
       }
 
+      // 4b. Hazard warning info
+      if (this.el.hazardStatusValue) {
+        const hs = telemetry.hazardStatus || "NONE";
+        this.el.hazardStatusValue.textContent = hs;
+        this.el.hazardStatusValue.classList.toggle("is-misaligned", hs === "BLOCKED");
+        this.el.hazardStatusValue.classList.toggle("is-active", hs === "WARNING");
+        this.el.hazardStatusValue.classList.toggle("is-aligned", hs === "CLEAR");
+      }
+
       // 5. Progress bar & objectives
       if (this.el.progressFill) {
         this.el.progressFill.style.width = `${telemetry.progressPct}%`;

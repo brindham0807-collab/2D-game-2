@@ -19,7 +19,8 @@ window.G1350 = window.G1350 || {};
       ratio = null, // If null, computed externally as -(gear.teeth / ring.teeth)
       angleDeg = 0,
       targetAngleDeg = 0,
-      toleranceDeg = 8
+      toleranceDeg = 8,
+      latchOnAligned = false
     }) {
       this.id = id;
       this.x = x;
@@ -34,10 +35,12 @@ window.G1350 = window.G1350 || {};
       this.angle = this.initialAngle;
       this.targetAngle = Geometry.degToRad(targetAngleDeg);
       this.toleranceRad = Geometry.degToRad(toleranceDeg);
+      this.latchOnAligned = Boolean(latchOnAligned);
 
       this.angularVelocity = 0;
       this.isReceivingMomentum = false;
       this.isAligned = false;
+      this.isLatched = false;
       this.glowIntensity = 0;
     }
 
@@ -46,10 +49,19 @@ window.G1350 = window.G1350 || {};
       this.angularVelocity = 0;
       this.isReceivingMomentum = false;
       this.isAligned = false;
+      this.isLatched = false;
       this.glowIntensity = 0;
     }
 
     update(dt, sourceGear) {
+      if (this.latchOnAligned && this.isLatched) {
+        this.angle = this.targetAngle;
+        this.angularVelocity = 0;
+        this.isAligned = true;
+        this.glowIntensity = Geometry.lerp(this.glowIntensity, 1, 1 - Math.exp(-8 * dt));
+        return;
+      }
+
       if (sourceGear && Math.abs(sourceGear.angularVelocity) > 0.01) {
         const effectiveRatio = this.ratio !== null
           ? this.ratio
@@ -64,6 +76,12 @@ window.G1350 = window.G1350 || {};
       this.angle += this.angularVelocity * dt;
       const diff = Math.abs(Geometry.shortestAngleDiff(this.angle, this.targetAngle));
       this.isAligned = diff <= this.toleranceRad;
+
+      if (this.latchOnAligned && this.isAligned && this.isReceivingMomentum) {
+        this.isLatched = true;
+        this.angle = this.targetAngle;
+        this.angularVelocity = 0;
+      }
 
       const targetGlow = this.isAligned ? 1 : this.isReceivingMomentum ? 0.55 : 0;
       this.glowIntensity = Geometry.lerp(this.glowIntensity, targetGlow, 1 - Math.exp(-8 * dt));
