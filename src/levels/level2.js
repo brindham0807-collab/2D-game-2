@@ -140,10 +140,11 @@ window.G1350 = window.G1350 || {};
         y: 325,
         radius: 28,
         toleranceRadius: 6,
-        chargeRate: 1.25,
+        chargeRate: 1.35,
         decayRate: 0.55,
         requiresAlignedRings: true,
         latchOnActivate: true,
+        vulnerableToHazards: true,
         label: "FORGE RECEIVER"
       }
     ],
@@ -151,15 +152,17 @@ window.G1350 = window.G1350 || {};
       {
         id: "draft-1",
         kind: "charcoal_draft",
-        x: 325,
-        y: 115,
-        radius: 24,
+        x: 278,
+        y: 228,
+        radius: 21,
         waypoints: [
-          { x: 325, y: 115 },
-          { x: 325, y: 242 }
+          { x: 278, y: 228 },
+          { x: 365, y: 228 }
         ],
-        speed: 52,
-        patrolPhase: 0.0,
+        speed: 48,
+        patrolPhase: 0.45,
+        pauseAtStart: 0.65,
+        pauseAtEnd: 1.35,
         blocksBeam: true,
         disruptsLaser: true,
         warningRadius: 66,
@@ -169,18 +172,39 @@ window.G1350 = window.G1350 || {};
         id: "draft-2",
         kind: "charcoal_draft",
         x: 645,
-        y: 235,
-        radius: 26,
+        y: 225,
+        radius: 25,
         waypoints: [
-          { x: 645, y: 235 },
-          { x: 645, y: 398 }
+          { x: 645, y: 225 },
+          { x: 645, y: 395 }
         ],
-        speed: 58,
-        patrolPhase: 0.45,
+        speed: 62,
+        patrolPhase: 0.0,
+        pauseAtStart: 0.85,
+        pauseAtEnd: 0.85,
         blocksBeam: true,
         disruptsLaser: true,
         warningRadius: 68,
         label: "Charcoal Draft Beta"
+      },
+      {
+        id: "draft-3",
+        kind: "charcoal_draft",
+        x: 698,
+        y: 362,
+        radius: 22,
+        waypoints: [
+          { x: 698, y: 362 },
+          { x: 858, y: 362 }
+        ],
+        speed: 74,
+        patrolPhase: 0.0,
+        pauseAtStart: 1.0,
+        pauseAtEnd: 1.0,
+        blocksBeam: true,
+        disruptsLaser: true,
+        warningRadius: 64,
+        label: "Charcoal Draft Gamma"
       }
     ]
   };

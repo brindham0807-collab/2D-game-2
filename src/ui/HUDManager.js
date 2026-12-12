@@ -133,13 +133,13 @@ window.G1350 = window.G1350 || {};
         this.el.gearSyncValue.textContent = telemetry.totalGears > 0
           ? `${telemetry.gearSyncLabel} (${telemetry.mechanicalProgressPct}%)`
           : "NONE";
-        this.el.gearSyncValue.classList.toggle(
-          "is-aligned",
-          telemetry.totalGears > 0 && telemetry.gearEngaged && telemetry.mechanicalProgressPct >= 95
-        );
+        const fullySynced = telemetry.totalRings > 0
+          ? telemetry.alignedRings === telemetry.totalRings
+          : (telemetry.gearEngaged && telemetry.mechanicalProgressPct >= 95);
+        this.el.gearSyncValue.classList.toggle("is-aligned", telemetry.totalGears > 0 && fullySynced);
         this.el.gearSyncValue.classList.toggle(
           "is-active",
-          telemetry.totalGears > 0 && telemetry.gearSyncLabel !== "IDLE" && telemetry.mechanicalProgressPct < 95
+          telemetry.totalGears > 0 && telemetry.gearSyncLabel !== "IDLE" && !fullySynced
         );
       }
 
@@ -147,9 +147,21 @@ window.G1350 = window.G1350 || {};
       if (this.el.hazardStatusValue) {
         const hs = telemetry.hazardStatus || "NONE";
         this.el.hazardStatusValue.textContent = hs;
-        this.el.hazardStatusValue.classList.toggle("is-misaligned", hs === "BLOCKED");
+        this.el.hazardStatusValue.classList.toggle("is-misaligned", hs === "BLOCKED" || hs === "RECOVERING");
         this.el.hazardStatusValue.classList.toggle("is-active", hs === "WARNING");
         this.el.hazardStatusValue.classList.toggle("is-aligned", hs === "CLEAR");
+      }
+
+      // 4c. Live gameplay feedback banner (collisions, ring sync, mistakes)
+      if (this.el.feedbackBanner) {
+        const msg = telemetry.feedbackMessage || "";
+        if (msg) {
+          this.el.feedbackBanner.textContent = msg;
+          this.el.feedbackBanner.className = `hud-feedback-banner is-${telemetry.feedbackKind || "info"}`;
+        } else {
+          this.el.feedbackBanner.textContent = "";
+          this.el.feedbackBanner.className = "hud-feedback-banner hidden";
+        }
       }
 
       // 5. Progress bar & objectives

@@ -23,6 +23,7 @@
       gearsValue: document.getElementById("hud-gears"),
       gearSyncValue: document.getElementById("hud-gear-sync"),
       hazardStatusValue: document.getElementById("hud-hazard-status"),
+      feedbackBanner: document.getElementById("hud-feedback-banner"),
       progressBar: document.getElementById("hud-progress-bar"),
       progressFill: document.getElementById("hud-progress-fill"),
       objectivesSummary: document.getElementById("hud-objectives-summary"),

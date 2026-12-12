@@ -135,6 +135,39 @@ body {
   box-shadow: 0 0 12px rgba(125, 255, 179, 0.55);
 }
 
+.hud-feedback-banner {
+  margin-top: 2px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border: 1px solid rgba(212, 155, 75, 0.35);
+  background: rgba(16, 20, 28, 0.9);
+  color: var(--text-ivory);
+}
+
+.hud-feedback-banner.hidden {
+  display: none;
+}
+
+.hud-feedback-banner.is-danger {
+  border-color: rgba(232, 72, 85, 0.7);
+  background: rgba(62, 18, 22, 0.85);
+  color: #ffb0b0;
+}
+
+.hud-feedback-banner.is-warning {
+  border-color: rgba(255, 179, 71, 0.65);
+  background: rgba(54, 34, 14, 0.85);
+  color: #ffd996;
+}
+
+.hud-feedback-banner.is-success {
+  border-color: rgba(125, 255, 179, 0.6);
+  background: rgba(16, 48, 34, 0.85);
+  color: #9effc7;
+}
+
 .btn-sm {
   padding: 5px 10px;
   font-size: 0.78rem;

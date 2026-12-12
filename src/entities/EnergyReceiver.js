@@ -23,6 +23,7 @@ window.G1350 = window.G1350 || {};
       isGearMounted = false,
       requiresAlignedRings = false,
       latchOnActivate = false,
+      vulnerableToHazards = false,
       label = "FORGE RECEIVER"
     }) {
       this.id = id;
@@ -39,6 +40,7 @@ window.G1350 = window.G1350 || {};
       this.isGearMounted = isGearMounted;
       this.requiresAlignedRings = Boolean(requiresAlignedRings);
       this.latchOnActivate = Boolean(latchOnActivate);
+      this.vulnerableToHazards = Boolean(vulnerableToHazards);
       this.isLocked = this.requiresAlignedRings;
       this.isLatched = false;
       this.label = label;

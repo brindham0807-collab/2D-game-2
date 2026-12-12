@@ -99,7 +99,33 @@ window.G1350 = window.G1350 || {};
       ctx.arc(tx, ty, 3.8, 0, Math.PI * 2);
       ctx.fill();
 
+      // Rotational direction indicator while spinning
+      if (!this.isLatched && Math.abs(this.angularVelocity) > 0.05) {
+        const dir = this.angularVelocity > 0 ? 1 : -1;
+        const arcR = this.radius + 11;
+        const a0 = -Math.PI * 0.72;
+        const a1 = -Math.PI * 0.28;
+        ctx.strokeStyle = "rgba(255, 198, 92, 0.75)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, arcR, a0, a1);
+        ctx.stroke();
+
+        const tipA = dir > 0 ? a1 : a0;
+        const ax = Math.cos(tipA) * arcR;
+        const ay = Math.sin(tipA) * arcR;
+        const tanA = tipA + (dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        ctx.fillStyle = "#ffc65c";
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(tanA) * 4, ay + Math.sin(tanA) * 4);
+        ctx.lineTo(ax + Math.cos(tanA + 2.4) * 4, ay + Math.sin(tanA + 2.4) * 4);
+        ctx.lineTo(ax + Math.cos(tanA - 2.4) * 4, ay + Math.sin(tanA - 2.4) * 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       // Rotating bronze/iron ring body
+      ctx.save();
       ctx.rotate(this.angle);
 
       if (this.glowIntensity > 0.04) {
@@ -134,6 +160,22 @@ window.G1350 = window.G1350 || {};
       ctx.beginPath();
       ctx.arc(this.radius - 2, 0, 4.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+
+      // Ring synchronization status label
+      ctx.font = "700 8.5px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = this.isAligned
+        ? "#7dffb3"
+        : this.isReceivingMomentum
+          ? "#ffcb77"
+          : "rgba(154, 163, 178, 0.55)";
+      const ringState = this.isAligned
+        ? "SYNCED"
+        : this.isReceivingMomentum
+          ? "SYNCING"
+          : "UNSYNCED";
+      ctx.fillText(ringState, 0, -this.radius - 10);
 
       ctx.restore();
     }

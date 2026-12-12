@@ -23,6 +23,8 @@ window.G1350 = window.G1350 || {};
       waypoints = null,
       speed = 60,
       patrolPhase = 0,
+      pauseAtStart = 0,
+      pauseAtEnd = 0,
       warningRadius = 68,
       label = "Thermal Vent"
     }) {
@@ -43,13 +45,17 @@ window.G1350 = window.G1350 || {};
         : null;
       this.speed = speed;
       this.patrolPhase = patrolPhase;
+      this.pauseAtStart = Math.max(0, pauseAtStart);
+      this.pauseAtEnd = Math.max(0, pauseAtEnd);
       this.warningRadius = warningRadius;
       this.label = label;
 
       this.timer = 0;
       this.isActive = true;
+      this.isPausedAtWaypoint = false;
       this.isApproachingCritical = false;
       this.isInterceptingBeam = false;
+      this.collisionPulse = 0;
       this.smokeParticles = [];
       this.smokeTimer = 0;
 
@@ -75,18 +81,41 @@ window.G1350 = window.G1350 || {};
       this.timer = 0;
       this.x = this.spawnX;
       this.y = this.spawnY;
+      this.isPausedAtWaypoint = false;
       this.isApproachingCritical = false;
       this.isInterceptingBeam = false;
+      this.collisionPulse = 0;
       this.smokeParticles = [];
       this.smokeTimer = 0;
       this.updateActiveState();
       this.updatePatrolPosition();
     }
 
+    triggerCollisionEffect() {
+      this.collisionPulse = 1;
+      for (let i = 0; i < 14; i += 1) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 45 + Math.random() * 95;
+        this.smokeParticles.push({
+          x: this.x,
+          y: this.y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 2.2 + Math.random() * 2.4,
+          life: 0,
+          maxLife: 0.38 + Math.random() * 0.25,
+          isEmber: true
+        });
+      }
+    }
+
     update(dt) {
       this.timer += dt;
       this.updateActiveState();
       this.updatePatrolPosition();
+      if (this.collisionPulse > 0) {
+        this.collisionPulse = Math.max(0, this.collisionPulse - dt * 2.2);
+      }
 
       if (this.kind === "charcoal_draft") {
         this.updateSmokeParticles(dt);
@@ -103,18 +132,33 @@ window.G1350 = window.G1350 || {};
     }
 
     /**
-     * Deterministic smooth ping-pong movement along predefined waypoints.
+     * Deterministic smooth ping-pong movement along predefined waypoints
+     * with optional brief pauses at endpoint waypoints.
      */
     updatePatrolPosition() {
       if (!this.waypoints || this.totalPathLength <= 0 || this.speed <= 0) return;
 
       const oneWaySec = this.totalPathLength / this.speed;
-      const cycleSec = oneWaySec * 2;
-      const rawPhase = ((this.timer + this.patrolPhase * cycleSec) % cycleSec) / cycleSec;
-      const pingPong = rawPhase <= 0.5 ? rawPhase * 2 : (1 - rawPhase) * 2;
+      const cycleSec = this.pauseAtStart + oneWaySec + this.pauseAtEnd + oneWaySec;
+      const t = (this.timer + this.patrolPhase * cycleSec) % cycleSec;
 
-      // Smooth cosine easing at turnaround endpoints while keeping speed predictable
-      const eased = 0.5 - 0.5 * Math.cos(pingPong * Math.PI);
+      let eased = 0;
+      if (t < this.pauseAtStart) {
+        eased = 0;
+        this.isPausedAtWaypoint = true;
+      } else if (t < this.pauseAtStart + oneWaySec) {
+        const u = (t - this.pauseAtStart) / oneWaySec;
+        eased = 0.5 - 0.5 * Math.cos(u * Math.PI);
+        this.isPausedAtWaypoint = false;
+      } else if (t < this.pauseAtStart + oneWaySec + this.pauseAtEnd) {
+        eased = 1;
+        this.isPausedAtWaypoint = true;
+      } else {
+        const u = (t - this.pauseAtStart - oneWaySec - this.pauseAtEnd) / oneWaySec;
+        eased = 0.5 - 0.5 * Math.cos((1 - u) * Math.PI);
+        this.isPausedAtWaypoint = false;
+      }
+
       let targetDist = eased * this.totalPathLength;
 
       for (let i = 1; i < this.waypoints.length; i += 1) {
@@ -218,7 +262,16 @@ window.G1350 = window.G1350 || {};
 
       const pulse = 0.85 + Math.sin(elapsedTime * 10 + this.patrolPhase * 6) * 0.15;
 
-      // 3. Critical-area warning pulse ring
+      // 3. Critical-area warning pulse ring & collision burst ring
+      if (this.collisionPulse > 0.02) {
+        const burstR = this.radius + (1 - this.collisionPulse) * 24;
+        ctx.strokeStyle = `rgba(255, 84, 62, ${this.collisionPulse * 0.95})`;
+        ctx.lineWidth = 3 * this.collisionPulse;
+        ctx.beginPath();
+        ctx.arc(0, 0, burstR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       if (this.isApproachingCritical || this.isInterceptingBeam) {
         const warnR = this.radius + 8 + Math.sin(elapsedTime * 14) * 3;
         ctx.strokeStyle = this.isInterceptingBeam

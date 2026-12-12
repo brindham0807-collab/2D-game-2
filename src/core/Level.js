@@ -36,6 +36,12 @@ window.G1350 = window.G1350 || {};
       this.forgeActivated = false;
       this.winTriggered = false;
       this.completionTimer = 0;
+      this.collisionRecoveryTimer = 0;
+      this.collisionCount = 0;
+      this.wasAllRingsAligned = false;
+      this.feedbackMessage = "";
+      this.feedbackKind = "info";
+      this.feedbackTimer = 0;
       this.status = "playing"; // "playing" | "hazard_hit" | "complete"
       this.elapsedTime = 0;
     }
@@ -98,6 +104,12 @@ window.G1350 = window.G1350 || {};
       this.forgeActivated = false;
       this.winTriggered = false;
       this.completionTimer = 0;
+      this.collisionRecoveryTimer = 0;
+      this.collisionCount = 0;
+      this.wasAllRingsAligned = false;
+      this.feedbackMessage = "";
+      this.feedbackKind = "info";
+      this.feedbackTimer = 0;
       this.status = "playing";
       this.elapsedTime = 0;
     }
@@ -109,6 +121,15 @@ window.G1350 = window.G1350 || {};
       if (this.status !== "playing") return;
 
       this.elapsedTime += dt;
+      if (this.collisionRecoveryTimer > 0) {
+        this.collisionRecoveryTimer = Math.max(0, this.collisionRecoveryTimer - dt);
+      }
+      if (this.feedbackTimer > 0) {
+        this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+        if (this.feedbackTimer <= 0) {
+          this.feedbackMessage = "";
+        }
+      }
 
       for (let i = 0; i < this.hazards.length; i += 1) {
         this.hazards[i].update(dt);
@@ -182,8 +203,18 @@ window.G1350 = window.G1350 || {};
         }
       }
 
-      // Update hazard proximity warnings and laser interception flags
+      // Update hazard proximity warnings, laser interception, and stage collisions
       this.updateHazardWarnings();
+      this.checkHazardCollisions(receiverHitCounts);
+
+      // Provide clear feedback if player fires at a ring-locked receiver
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        const rec = this.receivers[i];
+        if (rec.isLocked && (receiverHitCounts.get(rec) || 0) > 0) {
+          this.setFeedback("Puzzle Rings are not synchronized yet! Power the Drive Gear first.", "warning", 2.2);
+          break;
+        }
+      }
 
       // Update optical receptor gear charges before propagating mechanical momentum
       for (let i = 0; i < this.gears.length; i += 1) {
@@ -211,6 +242,10 @@ window.G1350 = window.G1350 || {};
       const allReceiversActive = this.receivers.length === 0 || activeReceiversCount === this.receivers.length;
       const allGearsEnergized = this.gears.length === 0 || energizedCount === this.gears.length;
       const allRingsAligned = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
+      if (allRingsAligned && !this.wasAllRingsAligned && this.puzzleRings.length > 0) {
+        this.wasAllRingsAligned = true;
+        this.setFeedback("Puzzle Rings synchronized! Main Forge Receiver unlocked.", "success", 2.6);
+      }
       const hasObjectives = this.receivers.length > 0 || this.gears.length > 0 || this.puzzleRings.length > 0;
 
       this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned;
@@ -314,8 +349,77 @@ window.G1350 = window.G1350 || {};
       }
     }
 
+    setFeedback(message, kind = "info", duration = 2.2) {
+      this.feedbackMessage = message;
+      this.feedbackKind = kind;
+      this.feedbackTimer = duration;
+    }
+
+    /**
+     * Detects charcoal draft collisions against active beams and vulnerable
+     * charging receivers, resetting only the active unlatched stage and entering
+     * a short recovery period so repeated unfair resets cannot occur.
+     */
+    checkHazardCollisions(receiverHitCounts) {
+      if (this.collisionRecoveryTimer > 0 || this.hazards.length === 0) return;
+
+      for (let i = 0; i < this.hazards.length; i += 1) {
+        const hazard = this.hazards[i];
+        if (!hazard.isActive) continue;
+
+        // 1. Beam interception collision
+        if (hazard.disruptsLaser && hazard.isInterceptingBeam) {
+          let resetAny = false;
+          for (let r = 0; r < this.receivers.length; r += 1) {
+            const rec = this.receivers[r];
+            if (!rec.isLatched && !rec.isActive && rec.charge > 0.04) {
+              rec.charge = 0;
+              rec.isLit = false;
+              resetAny = true;
+            }
+          }
+          hazard.triggerCollisionEffect();
+          this.collisionRecoveryTimer = 1.5;
+          this.collisionCount += 1;
+          this.setFeedback(
+            resetAny
+              ? `${hazard.label} intercepted the laser! Stage reset — wait for a clear gap.`
+              : `${hazard.label} blocked the laser! Time your firing window.`,
+            "danger",
+            2.4
+          );
+          return;
+        }
+
+        // 2. Direct collision with a vulnerable component while it is charging
+        if (hazard.kind === "charcoal_draft") {
+          for (let r = 0; r < this.receivers.length; r += 1) {
+            const rec = this.receivers[r];
+            if (!rec.vulnerableToHazards || rec.isLatched || rec.isActive) continue;
+            const activelyCharging = rec.charge > 0.08 || (receiverHitCounts.get(rec) || 0) > 0;
+            if (!activelyCharging) continue;
+
+            if (Geometry.circlesOverlap(hazard.x, hazard.y, hazard.radius, rec.x, rec.y, rec.radius)) {
+              rec.charge = 0;
+              rec.isLit = false;
+              hazard.triggerCollisionEffect();
+              this.collisionRecoveryTimer = 1.5;
+              this.collisionCount += 1;
+              this.setFeedback(
+                `${hazard.label} struck ${rec.label}! Stage reset — pause firing while it sweeps past.`,
+                "danger",
+                2.5
+              );
+              return;
+            }
+          }
+        }
+      }
+    }
+
     getHazardStatusLabel() {
       if (this.hazards.length === 0) return "NONE";
+      if (this.collisionRecoveryTimer > 0) return "RECOVERING";
       for (let i = 0; i < this.hazards.length; i += 1) {
         if (this.hazards[i].isInterceptingBeam) return "BLOCKED";
       }
@@ -407,13 +511,17 @@ window.G1350 = window.G1350 || {};
       const gearEngaged = this.gearSystem.connections.some((edge) => edge.isEngaged)
         || this.gears.some((gear) => gear.isEngaged);
       const anyGearSpinning = this.gears.some((gear) => Math.abs(gear.angularVelocity) > 0.05);
+      const alignedRings = this.puzzleRings.filter((r) => r.isAligned).length;
+      const totalRings = this.puzzleRings.length;
       const gearSyncLabel = totalGears === 0
         ? "NONE"
-        : gearEngaged
-          ? "ENGAGED"
-          : anyGearSpinning
-            ? "SPINNING"
-            : "IDLE";
+        : totalRings > 0 && alignedRings === totalRings
+          ? `SYNCHRONIZED (${alignedRings}/${totalRings})`
+          : gearEngaged
+            ? totalRings > 0 ? `ENGAGED (${alignedRings}/${totalRings})` : "ENGAGED"
+            : anyGearSpinning
+              ? "SPINNING"
+              : totalRings > 0 ? `UNSYNCED (${alignedRings}/${totalRings})` : "IDLE";
 
       let gearChargeSum = 0;
       for (let i = 0; i < this.gears.length; i += 1) {
@@ -478,7 +586,11 @@ window.G1350 = window.G1350 || {};
         gearEngaged,
         gearSyncLabel,
         mechanicalProgressPct,
+        alignedRings,
+        totalRings,
         hazardStatus: this.getHazardStatusLabel(),
+        feedbackMessage: this.feedbackMessage,
+        feedbackKind: this.feedbackKind,
         completedObjectives,
         totalObjectives,
         remainingObjectives,
