@@ -26,6 +26,8 @@ window.G1350 = window.G1350 || {};
       baseSpeedDeg = 42,
       pauseAtStart = 0.9,
       pauseAtEnd = 1.2,
+      openAngleDeg = null,
+      openToleranceDeg = 28,
       blocksBeam = true,
       solidForPlayer = true
     }) {
@@ -48,6 +50,10 @@ window.G1350 = window.G1350 || {};
       this.baseSpeedRad = Geometry.degToRad(baseSpeedDeg);
       this.pauseAtStart = Math.max(0, pauseAtStart);
       this.pauseAtEnd = Math.max(0, pauseAtEnd);
+      this.openAngleRad = openAngleDeg !== null && openAngleDeg !== undefined
+        ? Geometry.degToRad(openAngleDeg)
+        : null;
+      this.openToleranceRad = Geometry.degToRad(openToleranceDeg);
       this.blocksBeam = Boolean(blocksBeam);
       this.solidForPlayer = Boolean(solidForPlayer);
 
@@ -58,6 +64,7 @@ window.G1350 = window.G1350 || {};
       this.pauseTimer = 0;
       this.isPowered = false;
       this.isPausedAtLimit = false;
+      this.isOpenAligned = false;
       this.x = pivotX;
       this.y = pivotY;
       this.prevX = pivotX;
@@ -143,6 +150,12 @@ window.G1350 = window.G1350 || {};
       this.syncPose();
       this.dx = this.x - this.prevX;
       this.dy = this.y - this.prevY;
+      if (this.openAngleRad !== null) {
+        const diff = Math.abs(Geometry.shortestAngleDiff(this.angle, this.openAngleRad));
+        this.isOpenAligned = diff <= this.openToleranceRad;
+      } else {
+        this.isOpenAligned = false;
+      }
     }
 
     getCorners() {
@@ -232,6 +245,15 @@ window.G1350 = window.G1350 || {};
         }
         ctx.stroke();
         ctx.setLineDash([]);
+
+        if (this.openAngleRad !== null) {
+          const ox = this.pivotX + Math.cos(this.openAngleRad) * this.orbitRadius;
+          const oy = this.pivotY + Math.sin(this.openAngleRad) * this.orbitRadius;
+          ctx.fillStyle = this.isOpenAligned ? "#7dffb3" : "rgba(125, 255, 179, 0.45)";
+          ctx.beginPath();
+          ctx.arc(ox, oy, this.isOpenAligned ? 4.5 : 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // 2. Mechanical rotating strut connecting pivot hub to platform body
@@ -318,12 +340,17 @@ window.G1350 = window.G1350 || {};
       // 5. Compact status label
       if (this.label) {
         const pulse = this.isPowered ? 0.8 + Math.sin(elapsedTime * 5) * 0.2 : 0.7;
+        const gateText = this.openAngleRad !== null
+          ? `${this.label.toUpperCase()} (${this.isOpenAligned ? "OPEN" : "BLOCK"})`
+          : this.label.toUpperCase();
         ctx.font = "700 8.5px 'Segoe UI', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = this.isPowered
-          ? `rgba(255, 210, 125, ${pulse})`
-          : "rgba(154, 163, 178, 0.72)";
-        ctx.fillText(this.label.toUpperCase(), this.pivotX, this.pivotY + 20);
+        ctx.fillStyle = this.isOpenAligned
+          ? "#7dffb3"
+          : this.isPowered
+            ? `rgba(255, 210, 125, ${pulse})`
+            : "rgba(154, 163, 178, 0.72)";
+        ctx.fillText(gateText, this.pivotX, this.pivotY + 20);
       }
 
       ctx.restore();

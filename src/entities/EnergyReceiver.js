@@ -42,6 +42,7 @@ window.G1350 = window.G1350 || {};
       this.latchOnActivate = Boolean(latchOnActivate);
       this.vulnerableToHazards = Boolean(vulnerableToHazards);
       this.isLocked = this.requiresAlignedRings;
+      this.isStageLocked = false;
       this.isLatched = false;
       this.sequenceOrder = null;
       this.isNextInSequence = false;
@@ -65,6 +66,7 @@ window.G1350 = window.G1350 || {};
       this.isLit = false;
       this.isActive = false;
       this.isLocked = this.requiresAlignedRings;
+      this.isStageLocked = false;
       this.isLatched = false;
       this.isNextInSequence = false;
       this.wrongOrderPulse = 0;
@@ -93,8 +95,9 @@ window.G1350 = window.G1350 || {};
 
     update(dt, beamCount = 0) {
       const wasActive = this.isActive;
-      this.beamHits = this.isLocked ? 0 : beamCount;
-      this.isLit = !this.isLocked && beamCount >= this.requiredBeamCount;
+      const gated = this.isLocked || this.isStageLocked;
+      this.beamHits = gated ? 0 : beamCount;
+      this.isLit = !gated && beamCount >= this.requiredBeamCount;
 
       if (this.latchOnActivate && this.isLatched) {
         this.charge = 1;
@@ -363,7 +366,11 @@ window.G1350 = window.G1350 || {};
         ctx.font = "700 9.5px 'Segoe UI', sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#ff8585";
-        ctx.fillText(`ACTIVATE #${this.sequenceOrder} IN ORDER`, 0, -this.hitRadius - 14);
+        ctx.fillText(
+          this.sequenceOrder !== null ? `ACTIVATE #${this.sequenceOrder} IN ORDER` : "STAGE LOCKED",
+          0,
+          -this.hitRadius - 14
+        );
         ctx.restore();
       } else if (this.transferFeedbackTimer > 0) {
         const fade = Math.min(1, this.transferFeedbackTimer / 0.6);
@@ -387,15 +394,17 @@ window.G1350 = window.G1350 || {};
               : "rgba(154, 163, 178, 0.58)";
         const statusText = this.isActive
           ? "ACTIVE"
-          : this.isLocked
-            ? "SYNC RINGS"
-            : this.isLit
-              ? `${Math.round(this.charge * 100)}%`
-              : this.requiredBeamCount > 1 && this.beamHits > 0
-                ? `${this.beamHits}/${this.requiredBeamCount} BEAMS`
-                : this.requiredBeamCount > 1
-                  ? `0/${this.requiredBeamCount} BEAMS`
-                  : "INACTIVE";
+          : this.isStageLocked
+            ? "STAGE LOCK"
+            : this.isLocked
+              ? "SYNC RINGS"
+              : this.isLit
+                ? `${Math.round(this.charge * 100)}%`
+                : this.requiredBeamCount > 1 && this.beamHits > 0
+                  ? `${this.beamHits}/${this.requiredBeamCount} BEAMS`
+                  : this.requiredBeamCount > 1
+                    ? `0/${this.requiredBeamCount} BEAMS`
+                    : "INACTIVE";
         ctx.fillText(statusText, 0, this.hitRadius + 13);
       }
 

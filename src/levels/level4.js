@@ -23,6 +23,53 @@ window.G1350 = window.G1350 || {};
     completionDelay: 0.95,
     hideExit: true,
     exit: { x: 835, y: 336, radius: 28 },
+    stages: [
+      {
+        id: "stage-1",
+        name: "Stage 1: Ignite Gear Train A",
+        objective: "Dodge vertical Charcoal Draft North (~313°) to power Gear Drive A and lock Puzzle Ring 1.",
+        hint: "Watch Charcoal Draft North's pre-move warning. Aim Theodolite at ~313° and fire during the clear gap until Gear Train A (10T → 14T → 9T) locks Puzzle Ring 1 and ignites North Emitter.",
+        allowedReceiverIds: ["rec-l4-1"],
+        requiredReceiverIds: ["rec-l4-1"],
+        requiredGearIds: ["gear-l4-1a", "gear-l4-1b", "gear-l4-1c"],
+        requiredRingIds: ["ring-l4-1"],
+        resetOnHazard: { receiverIds: ["rec-l4-1"], gearIds: ["gear-l4-1a"] }
+      },
+      {
+        id: "stage-2",
+        name: "Stage 2: North Gate & Upper Crucible",
+        objective: "Align Mirror M1 (~045°) and wait for North Rotating Gate (OPEN) to charge Upper Crucible.",
+        hint: "Click Mirror M1 (or press Tab/M) and rotate to ~045°. Wait for the gear-driven North Rotating Gate to reach its green OPEN position so North Emitter powers Upper Crucible.",
+        allowedReceiverIds: ["rec-l4-2"],
+        requiredReceiverIds: ["rec-l4-2"],
+        requiredGearIds: [],
+        requiredRingIds: [],
+        resetOnHazard: { receiverIds: ["rec-l4-2"] }
+      },
+      {
+        id: "stage-3",
+        name: "Stage 3: Sync Gear Train B",
+        objective: "Time past horizontal Charcoal Draft West (~047°) to power Gear Drive B, sync Ring 2, and steer South Emitter.",
+        hint: "Observe horizontal Charcoal Draft West's sweep and pre-move telegraph. Fire Theodolite at ~047° during the clear window until Gear Train B (10T → 16T → 8T) aligns Ring 2 and locks South Emitter to 000°.",
+        allowedReceiverIds: ["rec-l4-3"],
+        requiredReceiverIds: ["rec-l4-3"],
+        requiredGearIds: ["gear-l4-2a", "gear-l4-2b", "gear-l4-2c"],
+        requiredRingIds: ["ring-l4-2"],
+        requiredEmitterIds: ["emitter-l4-south"],
+        resetOnHazard: { receiverIds: ["rec-l4-3"], gearIds: ["gear-l4-2a"] }
+      },
+      {
+        id: "stage-4",
+        name: "Stage 4: Dual Furnace Convergence",
+        objective: "Align M2 (~337°) and M3 (~004°), wait for South Gate OPEN, and fire (~343°) past Draft East to converge dual beams.",
+        hint: "Set M2 to ~337° so South Emitter routes through South Rotating Gate's OPEN window, set M3 to ~004°, and fire Theodolite (~343°) past triangular Charcoal Draft East so both beams strike Heart of Trials simultaneously!",
+        allowedReceiverIds: ["rec-l4-4"],
+        requiredReceiverIds: ["rec-l4-4"],
+        requiredGearIds: [],
+        requiredRingIds: [],
+        resetOnHazard: { receiverIds: ["rec-l4-4"] }
+      }
+    ],
     walls: [
       { x: 40, y: 40, width: 880, height: 18 },
       { x: 40, y: 482, width: 880, height: 18 },
@@ -61,6 +108,8 @@ window.G1350 = window.G1350 || {};
         gearRatio: 0.44,
         pauseAtStart: 0.9,
         pauseAtEnd: 1.85,
+        openAngleDeg: 70,
+        openToleranceDeg: 34,
         blocksBeam: true,
         solidForPlayer: true
       },
@@ -80,6 +129,8 @@ window.G1350 = window.G1350 || {};
         gearRatio: 0.36,
         pauseAtStart: 2.2,
         pauseAtEnd: 1.0,
+        openAngleDeg: 135,
+        openToleranceDeg: 30,
         blocksBeam: true,
         solidForPlayer: true
       }
@@ -360,15 +411,18 @@ window.G1350 = window.G1350 || {};
         radius: 18,
         waypoints: [
           { x: 650, y: 196 },
+          { x: 705, y: 270 },
           { x: 650, y: 344 }
         ],
-        speed: 54,
+        loopPatrol: true,
+        speed: 58,
         patrolPhase: 0.0,
-        pauseAtStart: 1.15,
-        pauseAtEnd: 1.15,
+        pauseAtStart: 1.25,
+        pauseAtEnd: 0.9,
+        preMoveWarningSec: 0.7,
         blocksBeam: true,
         disruptsLaser: true,
-        warningRadius: 64,
+        warningRadius: 68,
         label: "Charcoal Draft East"
       }
     ]

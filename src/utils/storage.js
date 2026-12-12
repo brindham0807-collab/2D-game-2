@@ -3,6 +3,7 @@ window.G1350 = window.G1350 || {};
 (function (ns) {
   const SETTINGS_KEY = "g1350_settings_v1";
   const PROGRESS_KEY = "g1350_progress_v1";
+  const STAGE_PROGRESS_KEY = "g1350_stage_progress_v1";
 
   const DEFAULT_SETTINGS = {
     soundEnabled: true,
@@ -77,6 +78,46 @@ window.G1350 = window.G1350 || {};
         // Ignore storage errors.
       }
       return progress;
+    },
+
+    loadLevelStageProgress(levelNumber) {
+      try {
+        const raw = window.localStorage.getItem(STAGE_PROGRESS_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed[String(levelNumber)] ? parsed[String(levelNumber)] : null;
+      } catch (_err) {
+        return null;
+      }
+    },
+
+    saveLevelStageProgress(levelNumber, completedStages, totalStages) {
+      try {
+        const raw = window.localStorage.getItem(STAGE_PROGRESS_KEY);
+        const map = raw ? JSON.parse(raw) : {};
+        map[String(levelNumber)] = {
+          levelNumber,
+          completedStages: Math.max(0, Number(completedStages) || 0),
+          totalStages: Math.max(0, Number(totalStages) || 0),
+          updatedAt: Date.now()
+        };
+        window.localStorage.setItem(STAGE_PROGRESS_KEY, JSON.stringify(map));
+        return map[String(levelNumber)];
+      } catch (_err) {
+        return null;
+      }
+    },
+
+    clearLevelStageProgress(levelNumber) {
+      try {
+        const raw = window.localStorage.getItem(STAGE_PROGRESS_KEY);
+        if (!raw) return;
+        const map = JSON.parse(raw);
+        delete map[String(levelNumber)];
+        window.localStorage.setItem(STAGE_PROGRESS_KEY, JSON.stringify(map));
+      } catch (_err) {
+        // Ignore storage errors.
+      }
     }
   };
 

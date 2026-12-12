@@ -35,6 +35,12 @@ window.G1350 = window.G1350 || {};
       this.sequenceIndex = 0;
       this.sequenceMistakeCount = 0;
       this.syncReceiverSequenceMetadata();
+      this.stages = Array.isArray(config.stages)
+        ? config.stages.map((s) => ({ ...s, completed: false }))
+        : [];
+      this.currentStageIndex = 0;
+      this.stageMistakeCount = 0;
+      this.syncStageMetadata();
       this.hazards = (config.hazards || []).map((h) => new Hazard(h));
       this.environment = ns.Environment ? new ns.Environment(config) : null;
       this.operatorMode = config.operatorMode !== false;
@@ -130,8 +136,43 @@ window.G1350 = window.G1350 || {};
       this.sequenceIndex = 0;
       this.sequenceMistakeCount = 0;
       this.syncReceiverSequenceMetadata();
+      for (let i = 0; i < this.stages.length; i += 1) {
+        this.stages[i].completed = false;
+      }
+      this.currentStageIndex = 0;
+      this.stageMistakeCount = 0;
+      this.syncStageMetadata();
+      if (ns.Storage && typeof ns.Storage.clearLevelStageProgress === "function") {
+        ns.Storage.clearLevelStageProgress(this.id);
+      }
       this.status = "playing";
       this.elapsedTime = 0;
+    }
+
+    syncStageMetadata() {
+      if (this.stages.length === 0) {
+        for (let i = 0; i < this.receivers.length; i += 1) {
+          this.receivers[i].isStageLocked = false;
+        }
+        return;
+      }
+      const unlockedReceivers = new Set();
+      const limit = Math.min(this.currentStageIndex, this.stages.length - 1);
+      for (let s = 0; s <= limit; s += 1) {
+        const list = this.stages[s].allowedReceiverIds || [];
+        for (let j = 0; j < list.length; j += 1) {
+          unlockedReceivers.add(list[j]);
+        }
+      }
+      const activeStage = this.stages[this.currentStageIndex] || null;
+      const activeTargets = activeStage && Array.isArray(activeStage.allowedReceiverIds)
+        ? activeStage.allowedReceiverIds
+        : [];
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        const rec = this.receivers[i];
+        rec.isStageLocked = !rec.isActive && !unlockedReceivers.has(rec.id);
+        rec.isNextInSequence = Boolean(activeTargets.includes(rec.id) && !rec.isActive);
+      }
     }
 
     syncReceiverSequenceMetadata() {
@@ -291,6 +332,24 @@ window.G1350 = window.G1350 || {};
         rec.isLocked = rec.requiresAlignedRings && !allRingsAlignedNow;
         let hits = receiverHitCounts.get(rec) || 0;
 
+        // Enforce multi-stage puzzle progression so stages cannot be skipped
+        if (this.stages.length > 0 && rec.isStageLocked && hits > 0 && !rec.isActive) {
+          hits = 0;
+          const freshWarning = rec.wrongOrderPulse < 0.25;
+          rec.triggerWrongOrderWarning();
+          if (freshWarning) {
+            this.stageMistakeCount += 1;
+            const activeStage = this.stages[this.currentStageIndex];
+            this.setFeedback(
+              activeStage
+                ? `Stage locked! Complete '${activeStage.name}' before activating ${rec.label}.`
+                : `Stage locked! Complete earlier stages before ${rec.label}.`,
+              "danger",
+              2.6
+            );
+          }
+        }
+
         // Enforce required receiver activation sequence when configured
         if (this.requiredSequence.length > 0 && hits > 0 && !rec.isLatched && !rec.isActive) {
           const inSequence = rec.sequenceOrder !== null;
@@ -347,9 +406,31 @@ window.G1350 = window.G1350 || {};
       // Provide clear feedback if player fires at a ring-locked receiver
       for (let i = 0; i < this.receivers.length; i += 1) {
         const rec = this.receivers[i];
-        if (rec.isLocked && (receiverHitCounts.get(rec) || 0) > 0) {
-          this.setFeedback("Puzzle Rings are not synchronized yet! Power the Drive Gear first.", "warning", 2.2);
+        if (rec.isLocked && !rec.isStageLocked && (receiverHitCounts.get(rec) || 0) > 0) {
+          this.setFeedback(
+            this.stages.length > 0
+              ? "Incorrect gear synchronization! Lock all Puzzle Rings before engaging this receiver."
+              : "Puzzle Rings are not synchronized yet! Power the Drive Gear first.",
+            "warning",
+            2.2
+          );
           break;
+        }
+      }
+
+      // Inform when an active beam or emitter is blocked by a rotating gate
+      if (!this.feedbackMessage && this.rotatingPlatforms.length > 0) {
+        const allSources = this.theodolites.concat(this.emitters);
+        for (let i = 0; i < allSources.length; i += 1) {
+          const src = allSources[i];
+          const tp = src.laser && src.laser.terminalPoint;
+          if (src.isActivated && tp && tp.kind === "obstacle" && src.laser.hitReceivers.size === 0) {
+            const gateBlocking = this.rotatingPlatforms.find((rp) => rp.blocksBeam && rp.isPowered && !rp.isOpenAligned);
+            if (gateBlocking) {
+              this.setFeedback(`${gateBlocking.label} blocking beam — wait for GATE OPEN position!`, "warning", 1.5);
+              break;
+            }
+          }
         }
       }
 
@@ -400,6 +481,8 @@ window.G1350 = window.G1350 || {};
         mirrors: this.mirrors
       });
 
+      this.updateStageProgression();
+
       let energizedCount = 0;
       for (let i = 0; i < this.gears.length; i += 1) {
         if (this.gears[i].isEnergized) energizedCount += 1;
@@ -409,13 +492,14 @@ window.G1350 = window.G1350 || {};
       const allGearsEnergized = this.gears.length === 0 || energizedCount === this.gears.length;
       const allRingsAligned = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
       const allSequenceComplete = this.requiredSequence.length === 0 || this.sequenceIndex >= this.requiredSequence.length;
+      const allStagesComplete = this.stages.length === 0 || this.currentStageIndex >= this.stages.length;
       if (allRingsAligned && !this.wasAllRingsAligned && this.puzzleRings.length > 0) {
         this.wasAllRingsAligned = true;
         this.setFeedback("Puzzle Rings synchronized! Main Forge Receiver unlocked.", "success", 2.6);
       }
       const hasObjectives = this.receivers.length > 0 || this.gears.length > 0 || this.puzzleRings.length > 0;
 
-      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned && allSequenceComplete;
+      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned && allSequenceComplete && allStagesComplete;
       this.exitUnlocked = this.forgeActivated;
 
       if (this.forgeActivated && this.config.winOnForgeActivated) {
@@ -446,6 +530,45 @@ window.G1350 = window.G1350 || {};
         if (reachedExit) {
           this.status = "complete";
         }
+      }
+    }
+
+    updateStageProgression() {
+      if (this.stages.length === 0 || this.currentStageIndex >= this.stages.length) return;
+
+      const stage = this.stages[this.currentStageIndex];
+      const recOk = (stage.requiredReceiverIds || []).every((id) => {
+        const r = this.receivers.find((x) => x.id === id);
+        return Boolean(r && r.isActive);
+      });
+      const gearOk = (stage.requiredGearIds || []).every((id) => {
+        const g = this.gearSystem.gearById.get(id);
+        return Boolean(g && g.isEnergized);
+      });
+      const ringOk = (stage.requiredRingIds || []).every((id) => {
+        const ring = this.puzzleRings.find((x) => x.id === id);
+        return Boolean(ring && ring.isAligned);
+      });
+      const emitterOk = (stage.requiredEmitterIds || []).every((id) => {
+        const em = this.emitters.find((x) => x.id === id);
+        return Boolean(em && em.isActivated && (em.lockAtTargetRad === null || em.isLockedAtTarget));
+      });
+
+      if (!recOk || !gearOk || !ringOk || !emitterOk) return;
+
+      stage.completed = true;
+      this.currentStageIndex += 1;
+      this.syncStageMetadata();
+
+      if (ns.Storage && typeof ns.Storage.saveLevelStageProgress === "function") {
+        ns.Storage.saveLevelStageProgress(this.id, this.currentStageIndex, this.stages.length);
+      }
+
+      if (this.currentStageIndex < this.stages.length) {
+        const nextStage = this.stages[this.currentStageIndex];
+        this.setFeedback(`${stage.name} Complete! Unlocked: ${nextStage.name}`, "success", 3.2);
+      } else {
+        this.setFeedback(`All ${this.stages.length} trials complete! Forge synchronized.`, "success", 3.2);
       }
     }
 
@@ -534,23 +657,42 @@ window.G1350 = window.G1350 || {};
         const hazard = this.hazards[i];
         if (!hazard.isActive) continue;
 
-        // 1. Beam interception collision
+        // 1. Beam interception collision (resets only the affected unlatched stage)
         if (hazard.disruptsLaser && hazard.isInterceptingBeam) {
           let resetAny = false;
+          const activeStage = this.stages.length > 0 ? this.stages[this.currentStageIndex] : null;
+          const scopedRecIds = activeStage && activeStage.resetOnHazard && Array.isArray(activeStage.resetOnHazard.receiverIds)
+            ? activeStage.resetOnHazard.receiverIds
+            : null;
+          const scopedGearIds = activeStage && activeStage.resetOnHazard && Array.isArray(activeStage.resetOnHazard.gearIds)
+            ? activeStage.resetOnHazard.gearIds
+            : null;
+
           for (let r = 0; r < this.receivers.length; r += 1) {
             const rec = this.receivers[r];
+            if (scopedRecIds && !scopedRecIds.includes(rec.id)) continue;
             if (!rec.isLatched && !rec.isActive && rec.charge > 0.04) {
               rec.charge = 0;
               rec.isLit = false;
               resetAny = true;
             }
           }
+          if (scopedGearIds) {
+            for (let g = 0; g < this.gears.length; g += 1) {
+              const gear = this.gears[g];
+              if (scopedGearIds.includes(gear.id) && !gear.isEnergized && gear.charge > 0.04) {
+                gear.charge = 0;
+              }
+            }
+          }
+
           hazard.triggerCollisionEffect();
           this.collisionRecoveryTimer = 1.5;
           this.collisionCount += 1;
+          const stageLabel = activeStage ? activeStage.name : "Stage";
           this.setFeedback(
             resetAny
-              ? `${hazard.label} intercepted the laser! Stage reset — wait for a clear gap.`
+              ? `${hazard.label} disrupted beam! ${stageLabel} reset — watch for pre-move warning.`
               : `${hazard.label} blocked the laser! Time your firing window.`,
             "danger",
             2.4
@@ -589,6 +731,9 @@ window.G1350 = window.G1350 || {};
       if (this.collisionRecoveryTimer > 0) return "RECOVERING";
       for (let i = 0; i < this.hazards.length; i += 1) {
         if (this.hazards[i].isInterceptingBeam) return "BLOCKED";
+      }
+      for (let i = 0; i < this.hazards.length; i += 1) {
+        if (this.hazards[i].isAboutToMove) return "SURGE SOON";
       }
       for (let i = 0; i < this.hazards.length; i += 1) {
         if (this.hazards[i].isApproachingCritical) return "WARNING";
@@ -779,18 +924,40 @@ window.G1350 = window.G1350 || {};
         progressParts.push(alignedRings / this.puzzleRings.length);
       }
 
+      const stageTotal = this.stages.length;
+      const stageDone = this.currentStageIndex;
+      const activeStage = stageTotal > 0
+        ? this.stages[Math.min(this.currentStageIndex, stageTotal - 1)]
+        : null;
+
+      if (stageTotal > 0) {
+        totalObjectives = stageTotal;
+        completedObjectives = stageDone;
+      }
+
       const remainingObjectives = Math.max(0, totalObjectives - completedObjectives);
       const progressPct = this.forgeActivated
         ? 100
-        : progressParts.length > 0
-          ? Math.round((progressParts.reduce((a, b) => a + b, 0) / progressParts.length) * 100)
-          : 0;
+        : stageTotal > 0
+          ? Math.round(((stageDone + (progressParts.length > 0 ? progressParts.reduce((a, b) => a + b, 0) / progressParts.length : 0) * 0.25) / stageTotal) * 100)
+          : progressParts.length > 0
+            ? Math.round((progressParts.reduce((a, b) => a + b, 0) / progressParts.length) * 100)
+            : 0;
+
+      const stageObjectiveText = activeStage
+        ? (stageDone >= stageTotal
+          ? `All ${stageTotal} Trials Complete! Forge Synchronized.`
+          : `[${activeStage.name}] ${activeStage.objective}`)
+        : null;
 
       return {
         levelNumber: this.id,
         levelName: this.name,
-        objective: this.config.objective || (summary && summary.objective) || "Align the ember beam to activate the forge.",
-        hint: this.config.hint || (summary && summary.hint) || "Rotate the Theodolite and fire the laser beam to power every receiver.",
+        objective: stageObjectiveText || this.config.objective || (summary && summary.objective) || "Align the ember beam to activate the forge.",
+        hint: (activeStage && stageDone < stageTotal && activeStage.hint)
+          || this.config.hint
+          || (summary && summary.hint)
+          || "Rotate the Theodolite and fire the laser beam to power every receiver.",
         bearingText: this.getActiveBearingText(),
         rotationDirection,
         rotationSymbol,
@@ -813,6 +980,9 @@ window.G1350 = window.G1350 || {};
         controlTargetLabel: this.getControlTargetLabel(),
         sequenceDone: this.sequenceIndex,
         sequenceTotal: this.requiredSequence.length,
+        stageDone,
+        stageTotal,
+        currentStageName: activeStage ? activeStage.name : "",
         feedbackMessage: this.feedbackMessage,
         feedbackKind: this.feedbackKind,
         completedObjectives,

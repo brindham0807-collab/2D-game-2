@@ -22,6 +22,8 @@
       receiversValue: document.getElementById("hud-receivers"),
       sequencePill: document.getElementById("hud-sequence-pill"),
       sequenceValue: document.getElementById("hud-sequence"),
+      stagePill: document.getElementById("hud-stage-pill"),
+      stageValue: document.getElementById("hud-stage"),
       gearsValue: document.getElementById("hud-gears"),
       gearSyncValue: document.getElementById("hud-gear-sync"),
       hazardStatusValue: document.getElementById("hud-hazard-status"),

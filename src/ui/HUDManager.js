@@ -132,6 +132,20 @@ window.G1350 = window.G1350 || {};
           this.el.sequencePill.classList.add("hidden");
         }
       }
+      if (this.el.stagePill && this.el.stageValue) {
+        if (telemetry.stageTotal > 0) {
+          this.el.stagePill.classList.remove("hidden");
+          const shownStage = Math.min(telemetry.stageDone + 1, telemetry.stageTotal);
+          const allDone = telemetry.stageDone >= telemetry.stageTotal;
+          this.el.stageValue.textContent = allDone
+            ? `${telemetry.stageTotal} / ${telemetry.stageTotal}`
+            : `${shownStage} / ${telemetry.stageTotal}`;
+          this.el.stageValue.classList.toggle("is-aligned", allDone);
+          this.el.stageValue.classList.toggle("is-active", !allDone && telemetry.stageDone > 0);
+        } else {
+          this.el.stagePill.classList.add("hidden");
+        }
+      }
 
       // 4. Gear info
       if (this.el.gearsValue) {
@@ -162,7 +176,7 @@ window.G1350 = window.G1350 || {};
         const hs = telemetry.hazardStatus || "NONE";
         this.el.hazardStatusValue.textContent = hs;
         this.el.hazardStatusValue.classList.toggle("is-misaligned", hs === "BLOCKED" || hs === "RECOVERING");
-        this.el.hazardStatusValue.classList.toggle("is-active", hs === "WARNING");
+        this.el.hazardStatusValue.classList.toggle("is-active", hs === "WARNING" || hs === "SURGE SOON");
         this.el.hazardStatusValue.classList.toggle("is-aligned", hs === "CLEAR");
       }
 
