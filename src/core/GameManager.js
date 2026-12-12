@@ -8,10 +8,10 @@ window.G1350 = window.G1350 || {};
     KeyW: "up",
     ArrowDown: "down",
     KeyS: "down",
-    ArrowLeft: "left",
-    KeyA: "left",
-    ArrowRight: "right",
-    KeyD: "right",
+    ArrowLeft: "rotateLeft",
+    KeyA: "rotateLeft",
+    ArrowRight: "rotateRight",
+    KeyD: "rotateRight",
     KeyQ: "rotateLeft",
     KeyJ: "rotateLeft",
     KeyE: "rotateRight",
@@ -23,13 +23,14 @@ window.G1350 = window.G1350 || {};
    * HUD updates, level loading, and the requestAnimationFrame loop.
    */
   class GameManager {
-    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null }) {
+    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null, onMechanismActivate = null }) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.hud = hud;
       this.overlay = overlay;
       this.onLevelComplete = onLevelComplete;
       this.onHazardHit = onHazardHit;
+      this.onMechanismActivate = onMechanismActivate;
 
       this.logicalWidth = 960;
       this.logicalHeight = 540;
@@ -145,12 +146,7 @@ window.G1350 = window.G1350 || {};
         const pointerX = (event.clientX - rect.left) * scaleX;
         const pointerY = (event.clientY - rect.top) * scaleY;
 
-        for (let i = 0; i < this.level.theodolites.length; i += 1) {
-          const theo = this.level.theodolites[i];
-          if (theo.isPlayerNear && !theo.locked) {
-            theo.angle = ns.Geometry.normalizeAngle(Math.atan2(pointerY - theo.y, pointerX - theo.x));
-          }
-        }
+        this.level.aimActiveTheodolite(pointerX, pointerY);
       };
 
       this.canvas.addEventListener("pointerdown", (e) => {
@@ -158,8 +154,11 @@ window.G1350 = window.G1350 || {};
         aimTowardEvent(e);
       });
 
-      window.addEventListener("pointermove", (e) => {
-        if (this.isPointerAiming) aimTowardEvent(e);
+      this.canvas.addEventListener("pointermove", (e) => {
+        // Desktop mouse movement aims smoothly on hover; touch aims while dragging.
+        if (e.pointerType === "mouse" || this.isPointerAiming) {
+          aimTowardEvent(e);
+        }
       });
 
       window.addEventListener("pointerup", () => {
@@ -167,10 +166,32 @@ window.G1350 = window.G1350 || {};
       });
     }
 
+    activateMechanism() {
+      if (!this.isRunning || !this.level || this.level.status !== "playing") return;
+      const result = this.level.activateActiveTheodolite();
+      if (result && typeof this.onMechanismActivate === "function") {
+        this.onMechanismActivate(result);
+      }
+      this.syncHud();
+    }
+
     bindTouchButtons() {
       const buttons = document.querySelectorAll(".touch-btn[data-action]");
       buttons.forEach((btn) => {
         const action = btn.dataset.action;
+        if (action === "interact") {
+          btn.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            btn.classList.add("is-pressed");
+            this.activateMechanism();
+          });
+          const clearPress = () => btn.classList.remove("is-pressed");
+          btn.addEventListener("pointerup", clearPress);
+          btn.addEventListener("pointerleave", clearPress);
+          btn.addEventListener("pointercancel", clearPress);
+          return;
+        }
+
         const setPressed = (pressed, event) => {
           if (event) event.preventDefault();
           if (action in this.input) {
@@ -198,6 +219,14 @@ window.G1350 = window.G1350 || {};
       if ((event.code === "Enter" || event.code === "Space") && this.level && this.level.status !== "playing") {
         event.preventDefault();
         this.overlay.actionButton.click();
+        return;
+      }
+
+      if (event.code === "Space") {
+        event.preventDefault();
+        if (!event.repeat) {
+          this.activateMechanism();
+        }
         return;
       }
 
@@ -250,6 +279,14 @@ window.G1350 = window.G1350 || {};
       this.hud.levelValue.textContent = `${this.currentLevelNumber} / ${LevelRegistry.TOTAL_PLANNED_LEVELS}`;
       this.hud.gearsValue.textContent = `${this.level.getEnergizedGearCount()} / ${this.level.gears.length}`;
       this.hud.bearingValue.textContent = this.level.getActiveBearingText();
+
+      const scope = this.level.getActiveScopeStatus();
+      this.hud.bearingValue.classList.toggle("is-aligned", scope.aligned);
+      if (this.hud.scopeStateValue) {
+        this.hud.scopeStateValue.textContent = scope.label;
+        this.hud.scopeStateValue.classList.toggle("is-aligned", scope.aligned);
+        this.hud.scopeStateValue.classList.toggle("is-active", scope.activated && !scope.aligned);
+      }
     }
 
     syncOverlay() {

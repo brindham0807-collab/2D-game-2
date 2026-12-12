@@ -16,6 +16,7 @@
         levelValue: document.getElementById("hud-level"),
         gearsValue: document.getElementById("hud-gears"),
         bearingValue: document.getElementById("hud-bearing"),
+        scopeStateValue: document.getElementById("hud-scope-state"),
         resetButton: document.getElementById("btn-reset")
       },
       overlay: {
@@ -30,6 +31,14 @@
       },
       onHazardHit: () => {
         if (menuManager) menuManager.handleHazardHit();
+      },
+      onMechanismActivate: (result) => {
+        audioManager.unlockAndStartMusic();
+        if (result.activated && result.isAligned) {
+          audioManager.playUnlockChime();
+        } else {
+          audioManager.playClick();
+        }
       }
     });
 

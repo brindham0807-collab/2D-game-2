@@ -22,6 +22,7 @@ window.G1350 = window.G1350 || {};
       this.gears = config.gears.map((g) => new Gear(g));
       this.hazards = (config.hazards || []).map((h) => new Hazard(h));
       this.environment = ns.Environment ? new ns.Environment(config) : null;
+      this.operatorMode = config.operatorMode !== false;
 
       this.exitUnlocked = false;
       this.status = "playing"; // "playing" | "hazard_hit" | "complete"
@@ -59,13 +60,18 @@ window.G1350 = window.G1350 || {};
         this.hazards[i].update(dt);
       }
 
-      const solidObstacles = this.theodolites.concat(this.gears);
-      this.player.update(dt, input, this.bounds, this.walls, solidObstacles);
+      const activeTheo = this.getActiveTheodolite();
+      if (this.operatorMode && activeTheo) {
+        this.player.updateOperator(dt, activeTheo, input);
+      } else {
+        const solidObstacles = this.theodolites.concat(this.gears);
+        this.player.update(dt, input, this.bounds, this.walls, solidObstacles);
 
-      for (let i = 0; i < this.hazards.length; i += 1) {
-        if (this.hazards[i].hitsPlayer(this.player)) {
-          this.status = "hazard_hit";
-          return;
+        for (let i = 0; i < this.hazards.length; i += 1) {
+          if (this.hazards[i].hitsPlayer(this.player)) {
+            this.status = "hazard_hit";
+            return;
+          }
         }
       }
 
@@ -116,10 +122,42 @@ window.G1350 = window.G1350 || {};
       return count;
     }
 
+    getActiveTheodolite() {
+      return this.theodolites.find((t) => t.isPlayerNear) || this.theodolites[0] || null;
+    }
+
+    aimActiveTheodolite(worldX, worldY) {
+      const theo = this.getActiveTheodolite();
+      if (theo) {
+        theo.setAimToward(worldX, worldY);
+      }
+    }
+
+    activateActiveTheodolite() {
+      const theo = this.getActiveTheodolite();
+      if (!theo) return null;
+      const activated = theo.toggleActivated();
+      return { activated, isAligned: theo.isAligned };
+    }
+
     getActiveBearingText() {
-      const nearby = this.theodolites.find((t) => t.isPlayerNear);
-      const target = nearby || this.theodolites[0];
+      const target = this.getActiveTheodolite();
       return target ? `${target.getBearingDegrees()}°` : "---°";
+    }
+
+    getActiveScopeStatus() {
+      const target = this.getActiveTheodolite();
+      if (!target) return { label: "OFFLINE", aligned: false, activated: false };
+      if (target.isAligned && target.isActivated) {
+        return { label: "LOCKED ON", aligned: true, activated: true };
+      }
+      if (target.isAligned) {
+        return { label: "ALIGNED", aligned: true, activated: false };
+      }
+      if (target.isActivated) {
+        return { label: "FIRING", aligned: false, activated: true };
+      }
+      return { label: "AIMING", aligned: false, activated: false };
     }
 
     render(ctx) {
@@ -152,7 +190,7 @@ window.G1350 = window.G1350 || {};
       }
 
       for (let i = 0; i < this.theodolites.length; i += 1) {
-        this.theodolites[i].render(ctx);
+        this.theodolites[i].render(ctx, this.elapsedTime);
       }
 
       this.player.render(ctx);
@@ -250,20 +288,22 @@ window.G1350 = window.G1350 || {};
     renderWorldHints(ctx) {
       for (let i = 0; i < this.theodolites.length; i += 1) {
         const theo = this.theodolites[i];
-        if (!theo.isPlayerNear || theo.locked) continue;
+        if (theo.locked) continue;
 
         ctx.save();
-        ctx.fillStyle = "rgba(14, 16, 21, 0.86)";
-        ctx.strokeStyle = "#d49b4b";
-        ctx.lineWidth = 1;
-        const label = `Q / E  ${theo.getBearingDegrees()}°`;
+        ctx.fillStyle = "rgba(14, 16, 21, 0.88)";
+        ctx.strokeStyle = theo.isAligned ? "#7dffb3" : "#d49b4b";
+        ctx.lineWidth = 1.2;
+
+        const stateTag = theo.isAligned ? "ALIGNED" : theo.isActivated ? "ACTIVE" : "STANDBY";
+        const label = `${theo.getBearingDegrees()}°  •  ${stateTag}`;
         ctx.font = "600 11px 'Segoe UI', sans-serif";
         const boxW = ctx.measureText(label).width + 16;
         const boxX = theo.x - boxW / 2;
-        const boxY = theo.y - theo.radius - 32;
+        const boxY = theo.y - theo.radius - 36;
         ctx.fillRect(boxX, boxY, boxW, 20);
         ctx.strokeRect(boxX, boxY, boxW, 20);
-        ctx.fillStyle = "#ffcb77";
+        ctx.fillStyle = theo.isAligned ? "#7dffb3" : "#ffcb77";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(label, theo.x, boxY + 10);

@@ -11,7 +11,8 @@ window.G1350 = window.G1350 || {};
     id: 1,
     name: "Sector 01: Survey Bench",
     bounds: { width: 960, height: 540 },
-    playerSpawn: { x: 110, y: 420 },
+    playerSpawn: { x: 200, y: 424 },
+    operatorMode: true,
     exit: { x: 855, y: 425, radius: 28 },
     walls: [
       { x: 40, y: 40, width: 880, height: 18 },
@@ -25,10 +26,16 @@ window.G1350 = window.G1350 || {};
     theodolites: [
       {
         id: "theo-1",
+        name: "Cinder-Hearth Theodolite",
         x: 200,
         y: 370,
         angleDeg: 270,
-        rotationSpeedDeg: 85
+        minAngleDeg: 265,
+        maxAngleDeg: 385,
+        targetAnglesDeg: [337.8],
+        alignmentToleranceDeg: 2.5,
+        rotationSpeedDeg: 90,
+        activated: false
       }
     ],
     gears: [

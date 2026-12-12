@@ -23,6 +23,26 @@ window.G1350 = window.G1350 || {};
       return mod < 0 ? mod + TAU : mod;
     },
 
+    /**
+     * Wraps a signed angle difference into [-PI, PI].
+     */
+    shortestAngleDiff(fromRad, toRad) {
+      let diff = (toRad - fromRad) % TAU;
+      if (diff > Math.PI) diff -= TAU;
+      if (diff < -Math.PI) diff += TAU;
+      return diff;
+    },
+
+    /**
+     * Maps any angle into the nearest value inside [minRad, maxRad],
+     * supporting arcs that cross 360 degrees.
+     */
+    clampAngleToArc(angleRad, minRad, maxRad) {
+      const mid = (minRad + maxRad) * 0.5;
+      const diff = this.shortestAngleDiff(mid, angleRad);
+      return this.clamp(mid + diff, minRad, maxRad);
+    },
+
     degToRad(degrees) {
       return (degrees * Math.PI) / 180;
     },

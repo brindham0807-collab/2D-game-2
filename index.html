@@ -94,12 +94,12 @@
         </div>
 
         <div class="controls-guide">
-          <h3>Controls — Keyboard &amp; Mouse</h3>
+          <h3>Controls — Keyboard, Mouse &amp; Mobile</h3>
           <div class="controls-guide-list">
-            <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move Surveyor</div>
-            <div><kbd>Q</kbd> / <kbd>E</kbd> or <kbd>J</kbd> / <kbd>L</kbd> Aim Theodolite</div>
-            <div><strong>Mouse Click / Drag</strong> Aim nearby Theodolite toward cursor</div>
-            <div><kbd>R</kbd> Reset Sector &bull; Touch D-pad on Mobile</div>
+            <div><kbd>A</kbd> / <kbd>&#8592;</kbd> Rotate Left &bull; <kbd>D</kbd> / <kbd>&#8594;</kbd> Rotate Right</div>
+            <div><strong>Mouse Move / Touch Drag</strong> Aim Transit Scope</div>
+            <div><kbd>Space</kbd> or <strong>Interact</strong> Activate Mechanism</div>
+            <div><kbd>R</kbd> Reset Sector &bull; Mobile Rotate &amp; Interact Buttons</div>
           </div>
         </div>
       </div>
@@ -182,6 +182,10 @@
           <span class="stat-label">Bearing</span>
           <span id="hud-bearing" class="stat-value">---&deg;</span>
         </div>
+        <div class="stat-pill">
+          <span class="stat-label">Scope</span>
+          <span id="hud-scope-state" class="stat-value">AIMING</span>
+        </div>
       </div>
 
       <div class="hud-actions">
@@ -213,24 +217,23 @@
     </main>
 
     <footer class="controls-bar">
-      <div class="desktop-hints" aria-label="Keyboard controls">
-        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
-        <span><kbd>Q</kbd> / <kbd>E</kbd> or Drag: Aim Theodolite</span>
+      <div class="desktop-hints" aria-label="Keyboard and mouse controls">
+        <span><kbd>A</kbd> / <kbd>&#8592;</kbd> Rotate Left</span>
+        <span><kbd>D</kbd> / <kbd>&#8594;</kbd> Rotate Right</span>
+        <span><strong>Mouse</strong> Aim Scope</span>
+        <span><kbd>Space</kbd> Activate</span>
         <span><kbd>R</kbd> Reset</span>
       </div>
 
-      <div id="touch-controls" class="touch-controls" aria-label="Touch controls">
-        <div class="dpad" role="group" aria-label="Movement pad">
-          <button class="touch-btn dpad-up" type="button" data-action="up" aria-label="Move up">&#9650;</button>
-          <button class="touch-btn dpad-left" type="button" data-action="left" aria-label="Move left">&#9664;</button>
-          <button class="touch-btn dpad-down" type="button" data-action="down" aria-label="Move down">&#9660;</button>
-          <button class="touch-btn dpad-right" type="button" data-action="right" aria-label="Move right">&#9654;</button>
+      <div id="touch-controls" class="touch-controls" aria-label="Mobile theodolite controls">
+        <div class="aim-pad" role="group" aria-label="Scope rotation controls">
+          <button class="touch-btn aim-btn" type="button" data-action="rotateLeft" aria-label="Rotate scope left">&#10226; Rotate Left</button>
+          <button class="touch-btn aim-btn" type="button" data-action="rotateRight" aria-label="Rotate scope right">Rotate Right &#10227;</button>
         </div>
 
-        <div class="aim-pad" role="group" aria-label="Theodolite rotation controls">
-          <button class="touch-btn aim-btn" type="button" data-action="rotateLeft" aria-label="Rotate theodolite counter-clockwise">&#10226; Aim</button>
-          <button class="touch-btn aim-btn" type="button" data-action="rotateRight" aria-label="Rotate theodolite clockwise">Aim &#10227;</button>
-        </div>
+        <button class="touch-btn interact-btn" type="button" data-action="interact" aria-label="Activate theodolite mechanism">
+          &#9737; Interact
+        </button>
       </div>
     </footer>
   </div>

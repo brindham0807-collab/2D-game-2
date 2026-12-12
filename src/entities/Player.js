@@ -30,6 +30,25 @@ window.G1350 = window.G1350 || {};
       this.walkPhase = 0;
     }
 
+    /**
+     * Positions the surveyor at the active Theodolite's eyepiece station
+     * so the character visibly operates and tracks the rotating scope.
+     */
+    updateOperator(dt, theodolite, input) {
+      const stationDist = theodolite.radius + this.radius + 4;
+      const targetX = theodolite.x - Math.cos(theodolite.angle) * stationDist;
+      const targetY = theodolite.y - Math.sin(theodolite.angle) * stationDist;
+
+      const smooth = 1 - Math.exp(-14 * dt);
+      this.x = Geometry.lerp(this.x, targetX, smooth);
+      this.y = Geometry.lerp(this.y, targetY, smooth);
+      this.facing = theodolite.angle;
+
+      if (input.rotateLeft || input.rotateRight) {
+        this.walkPhase += dt * 10;
+      }
+    }
+
     update(dt, input, bounds, walls, solidObstacles) {
       let moveX = 0;
       let moveY = 0;

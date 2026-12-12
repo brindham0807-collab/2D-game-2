@@ -4,36 +4,88 @@ window.G1350 = window.G1350 || {};
   const { Geometry, Laser } = ns;
 
   /**
-   * Optical surveying turret that emits an ember Laser at a configurable bearing.
-   * Players within interaction range can rotate the Theodolite.
+   * Mechanical transit scope ("Cinder-Hearth Theodolite") with constrained
+   * rotation limits, smooth damping, live aiming line & reticle indicator,
+   * alignment feedback, and Spacebar/Interact activation for the ember beam.
    */
   class Theodolite {
     constructor({
       id = "theo-1",
+      name = "Cinder-Hearth Theodolite",
       x,
       y,
-      angleDeg = 0,
-      radius = 20,
-      interactRadius = 58,
-      rotationSpeedDeg = 95,
+      angleDeg = 270,
+      minAngleDeg = 0,
+      maxAngleDeg = 360,
+      targetAnglesDeg = [],
+      alignmentToleranceDeg = 2.5,
+      radius = 24,
+      interactRadius = 64,
+      rotationSpeedDeg = 90,
+      activated = false,
       locked = false
     }) {
       this.id = id;
+      this.name = name;
       this.x = x;
       this.y = y;
-      this.initialAngle = Geometry.degToRad(angleDeg);
+
+      this.hasLimits = maxAngleDeg - minAngleDeg < 360;
+      this.minAngle = Geometry.degToRad(minAngleDeg);
+      this.maxAngle = Geometry.degToRad(maxAngleDeg);
+
+      const initRad = Geometry.degToRad(angleDeg);
+      this.initialAngle = this.hasLimits
+        ? Geometry.clamp(initRad, this.minAngle, this.maxAngle)
+        : Geometry.normalizeAngle(initRad);
+
       this.angle = this.initialAngle;
+      this.targetAngle = this.initialAngle;
+
+      this.targetAnglesRad = targetAnglesDeg.map((d) => Geometry.degToRad(d));
+      this.alignmentToleranceRad = Geometry.degToRad(alignmentToleranceDeg);
+
       this.radius = radius;
       this.interactRadius = interactRadius;
       this.rotationSpeed = Geometry.degToRad(rotationSpeedDeg);
+
+      this.initialActivated = activated;
+      this.isActivated = activated;
       this.locked = locked;
-      this.isPlayerNear = false;
-      this.laser = new Laser();
+      this.isPlayerNear = true;
+      this.isAligned = false;
+      this.alignmentGlow = 0;
+      this.activationPulse = 0;
+
+      this.aimBeam = new Laser({ maxBounces: 6, color: "#ff9f43" });
+      this.laser = new Laser({ maxBounces: 6, color: "#ff6a2b" });
     }
 
     reset() {
       this.angle = this.initialAngle;
-      this.isPlayerNear = false;
+      this.targetAngle = this.initialAngle;
+      this.isActivated = this.initialActivated;
+      this.isAligned = false;
+      this.alignmentGlow = 0;
+      this.activationPulse = 0;
+    }
+
+    toggleActivated() {
+      if (this.locked) return this.isActivated;
+      this.isActivated = !this.isActivated;
+      this.activationPulse = 1;
+      return this.isActivated;
+    }
+
+    setAimToward(worldX, worldY) {
+      if (this.locked) return;
+      const pointerAngle = Math.atan2(worldY - this.y, worldX - this.x);
+      if (this.hasLimits) {
+        this.targetAngle = Geometry.clampAngleToArc(pointerAngle, this.minAngle, this.maxAngle);
+      } else {
+        const diff = Geometry.shortestAngleDiff(this.targetAngle, pointerAngle);
+        this.targetAngle += diff;
+      }
     }
 
     getBearingDegrees() {
@@ -41,89 +93,263 @@ window.G1350 = window.G1350 || {};
       return String(deg).padStart(3, "0");
     }
 
+    getSignedAngleDegrees() {
+      return Math.round(Geometry.radToDeg(this.angle));
+    }
+
+    getDirectionVector() {
+      return {
+        dx: Math.cos(this.angle),
+        dy: Math.sin(this.angle)
+      };
+    }
+
+    isAtMinLimit() {
+      return this.hasLimits && this.angle <= this.minAngle + 0.002;
+    }
+
+    isAtMaxLimit() {
+      return this.hasLimits && this.angle >= this.maxAngle - 0.002;
+    }
+
     update(dt, player, input, traceContext) {
       const dist = Geometry.distance(player.x, player.y, this.x, this.y);
-      this.isPlayerNear = dist <= this.interactRadius + player.radius;
+      this.isPlayerNear = dist <= this.interactRadius + player.radius + 16;
 
-      if (this.isPlayerNear && !this.locked) {
+      if (!this.locked) {
         let spin = 0;
         if (input.rotateLeft) spin -= 1;
         if (input.rotateRight) spin += 1;
 
         if (spin !== 0) {
-          this.angle = Geometry.normalizeAngle(this.angle + spin * this.rotationSpeed * dt);
+          this.targetAngle += spin * this.rotationSpeed * dt;
+          if (this.hasLimits) {
+            this.targetAngle = Geometry.clamp(this.targetAngle, this.minAngle, this.maxAngle);
+          }
         }
       }
 
-      const muzzleOffset = this.radius + 4;
+      // Smooth damped rotation toward targetAngle
+      const smoothFactor = 1 - Math.exp(-16 * dt);
+      this.angle = Geometry.lerp(this.angle, this.targetAngle, smoothFactor);
+      if (this.hasLimits) {
+        this.angle = Geometry.clamp(this.angle, this.minAngle, this.maxAngle);
+      }
+
+      if (this.activationPulse > 0) {
+        this.activationPulse = Math.max(0, this.activationPulse - dt * 2.8);
+      }
+
+      // Always trace the aiming sightline immediately
+      const muzzleOffset = this.radius + 6;
       const ox = this.x + Math.cos(this.angle) * muzzleOffset;
       const oy = this.y + Math.sin(this.angle) * muzzleOffset;
-      this.laser.trace(ox, oy, this.angle, traceContext);
+      this.aimBeam.trace(ox, oy, this.angle, traceContext);
+
+      // Trace active Ember Laser only when mechanism is activated
+      if (this.isActivated) {
+        this.laser.trace(ox, oy, this.angle, traceContext);
+      } else {
+        this.laser.segments = [];
+        this.laser.hitGears.clear();
+        this.laser.terminalPoint = null;
+      }
+
+      // Check alignment against hit gears or configured target angles
+      const hitsTargetGear = this.aimBeam.hitGears.size > 0;
+      const nearTargetAngle = this.targetAnglesRad.some(
+        (target) => Math.abs(Geometry.shortestAngleDiff(this.angle, target)) <= this.alignmentToleranceRad
+      );
+      this.isAligned = hitsTargetGear || nearTargetAngle;
+
+      const targetGlow = this.isAligned ? 1 : 0;
+      this.alignmentGlow = Geometry.lerp(this.alignmentGlow, targetGlow, 1 - Math.exp(-10 * dt));
     }
 
     renderLaser(ctx, elapsedTime) {
-      this.laser.render(ctx, elapsedTime);
+      this.renderAimingLine(ctx, elapsedTime);
+      if (this.isActivated) {
+        this.laser.render(ctx, elapsedTime);
+      }
     }
 
-    render(ctx) {
+    renderAimingLine(ctx, elapsedTime) {
+      const segments = this.aimBeam.segments;
+      if (!segments || segments.length === 0) return;
+
+      ctx.save();
+
+      // Subtle dashed optical sightline
+      const lineColor = this.isAligned
+        ? "rgba(125, 255, 179, 0.72)"
+        : "rgba(255, 203, 119, 0.45)";
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = this.isAligned ? 2.2 : 1.5;
+      ctx.setLineDash([7, 6]);
+      ctx.lineDashOffset = -elapsedTime * 28;
+
+      ctx.beginPath();
+      for (let i = 0; i < segments.length; i += 1) {
+        const seg = segments[i];
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Aiming reticle indicator at terminal hit point
+      const tip = this.aimBeam.terminalPoint;
+      if (tip) {
+        const reticleR = this.isAligned ? 11 + Math.sin(elapsedTime * 8) * 1.5 : 8;
+        ctx.translate(tip.x, tip.y);
+
+        if (this.isAligned) {
+          const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, reticleR * 2);
+          glow.addColorStop(0, "rgba(125, 255, 179, 0.5)");
+          glow.addColorStop(1, "rgba(125, 255, 179, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(0, 0, reticleR * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = this.isAligned ? "#7dffb3" : "#ffcb77";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, reticleR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crosshair ticks
+        const tick = reticleR + 4;
+        ctx.beginPath();
+        ctx.moveTo(-tick, 0);
+        ctx.lineTo(-reticleR + 3, 0);
+        ctx.moveTo(reticleR - 3, 0);
+        ctx.lineTo(tick, 0);
+        ctx.moveTo(0, -tick);
+        ctx.lineTo(0, -reticleR + 3);
+        ctx.moveTo(0, reticleR - 3);
+        ctx.lineTo(0, tick);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    render(ctx, elapsedTime = 0) {
       ctx.save();
       ctx.translate(this.x, this.y);
 
-      // Interaction ring when player is nearby
-      if (this.isPlayerNear && !this.locked) {
-        ctx.strokeStyle = "rgba(255, 179, 71, 0.55)";
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 5]);
+      // Subtle glowing alignment / activation aura
+      const auraStrength = Math.max(this.alignmentGlow * 0.65, this.isActivated ? 0.35 : 0) + this.activationPulse * 0.4;
+      if (auraStrength > 0.02) {
+        const auraColor = this.isAligned
+          ? `rgba(125, 255, 179, ${0.42 * auraStrength})`
+          : `rgba(255, 132, 42, ${0.38 * auraStrength})`;
+        const grad = ctx.createRadialGradient(0, 0, this.radius * 0.5, 0, 0, this.radius * 2.1);
+        grad.addColorStop(0, auraColor);
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(0, 0, this.interactRadius, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.arc(0, 0, this.radius * 2.1, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Tripod base legs
-      ctx.strokeStyle = "#6c5230";
-      ctx.lineWidth = 4;
+      // Permitted rotation arc & mechanical stop pins
+      if (this.hasLimits) {
+        const arcR = this.radius + 14;
+        ctx.strokeStyle = "rgba(212, 155, 75, 0.32)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, arcR, this.minAngle, this.maxAngle);
+        ctx.stroke();
+
+        [this.minAngle, this.maxAngle].forEach((stopAngle) => {
+          const px = Math.cos(stopAngle) * arcR;
+          const py = Math.sin(stopAngle) * arcR;
+          ctx.fillStyle = "#b87a3d";
+          ctx.strokeStyle = "#2b1e12";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      // Heavy cast-bronze tripod legs
+      ctx.strokeStyle = "#6e4e2a";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
       for (let i = 0; i < 3; i += 1) {
         const legAngle = (i * Math.PI * 2) / 3 + Math.PI / 6;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(legAngle) * (this.radius + 4), Math.sin(legAngle) * (this.radius + 4));
+        ctx.lineTo(Math.cos(legAngle) * (this.radius + 7), Math.sin(legAngle) * (this.radius + 7));
         ctx.stroke();
       }
 
-      // Graduated brass azimuth ring
-      ctx.fillStyle = "#252a36";
-      ctx.strokeStyle = this.isPlayerNear ? "#ffb347" : "#d49b4b";
+      // Outer graduated vernier ring
+      ctx.fillStyle = "#1c2029";
+      ctx.strokeStyle = this.isAligned ? "#7dffb3" : this.isActivated ? "#ff9843" : "#d49b4b";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Azimuth tick marks
-      ctx.strokeStyle = "rgba(243, 234, 216, 0.45)";
+      // Inner brass degree dial ticks
+      ctx.strokeStyle = "rgba(243, 234, 216, 0.5)";
       ctx.lineWidth = 1.2;
-      for (let i = 0; i < 12; i += 1) {
-        const tick = (i * Math.PI) / 6;
+      for (let i = 0; i < 24; i += 1) {
+        const tick = (i * Math.PI) / 12;
+        const inner = i % 2 === 0 ? this.radius - 7 : this.radius - 4;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(tick) * (this.radius - 5), Math.sin(tick) * (this.radius - 5));
+        ctx.moveTo(Math.cos(tick) * inner, Math.sin(tick) * inner);
         ctx.lineTo(Math.cos(tick) * (this.radius - 1), Math.sin(tick) * (this.radius - 1));
         ctx.stroke();
       }
 
-      // Rotating optical barrel
+      // Rotating transit scope assembly
       ctx.rotate(this.angle);
-      ctx.fillStyle = "#d49b4b";
-      ctx.fillRect(-6, -6, this.radius + 10, 12);
 
-      // Focusing lens tip
-      ctx.fillStyle = "#ff7833";
-      ctx.fillRect(this.radius - 1, -4, 6, 8);
+      // Rear eyepiece & counterweight
+      ctx.fillStyle = "#5c4328";
+      ctx.strokeStyle = "#d49b4b";
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(-this.radius + 2, -4.5, 12, 9);
+      ctx.strokeRect(-this.radius + 2, -4.5, 12, 9);
 
-      // Center pivot cap
+      // Main brass transit tube
+      const barrelGrad = ctx.createLinearGradient(0, -7, 0, 7);
+      barrelGrad.addColorStop(0, "#f0c27b");
+      barrelGrad.addColorStop(0.5, "#c5873b");
+      barrelGrad.addColorStop(1, "#7c5120");
+      ctx.fillStyle = barrelGrad;
+      ctx.fillRect(-8, -6.5, this.radius + 14, 13);
+
+      // Side elevation wheel detail
+      ctx.fillStyle = "#343b4a";
+      ctx.strokeStyle = "#d49b4b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Objective focusing lens & directional aiming chevron
+      const lensPulse = this.isActivated ? 0.85 + Math.sin(elapsedTime * 10) * 0.15 : 0.7;
+      ctx.fillStyle = this.isAligned
+        ? `rgba(125, 255, 179, ${lensPulse})`
+        : this.isActivated
+          ? `rgba(255, 120, 44, ${lensPulse})`
+          : "#ffcb77";
+      ctx.fillRect(this.radius + 2, -4.5, 6, 9);
+
+      // Center vernier cap
       ctx.fillStyle = "#f3ead8";
       ctx.beginPath();
-      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
