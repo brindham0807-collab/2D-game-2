@@ -122,6 +122,16 @@ window.G1350 = window.G1350 || {};
           telemetry.totalReceivers > 0 && telemetry.activeReceivers === telemetry.totalReceivers
         );
       }
+      if (this.el.sequencePill && this.el.sequenceValue) {
+        if (telemetry.sequenceTotal > 0) {
+          this.el.sequencePill.classList.remove("hidden");
+          this.el.sequenceValue.textContent = `${telemetry.sequenceDone} / ${telemetry.sequenceTotal}`;
+          this.el.sequenceValue.classList.toggle("is-aligned", telemetry.sequenceDone === telemetry.sequenceTotal);
+          this.el.sequenceValue.classList.toggle("is-active", telemetry.sequenceDone > 0 && telemetry.sequenceDone < telemetry.sequenceTotal);
+        } else {
+          this.el.sequencePill.classList.add("hidden");
+        }
+      }
 
       // 4. Gear info
       if (this.el.gearsValue) {

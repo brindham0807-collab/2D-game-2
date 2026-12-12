@@ -43,6 +43,9 @@ window.G1350 = window.G1350 || {};
       this.vulnerableToHazards = Boolean(vulnerableToHazards);
       this.isLocked = this.requiresAlignedRings;
       this.isLatched = false;
+      this.sequenceOrder = null;
+      this.isNextInSequence = false;
+      this.wrongOrderPulse = 0;
       this.label = label;
 
       this.charge = 0;
@@ -63,6 +66,8 @@ window.G1350 = window.G1350 || {};
       this.isActive = false;
       this.isLocked = this.requiresAlignedRings;
       this.isLatched = false;
+      this.isNextInSequence = false;
+      this.wrongOrderPulse = 0;
       this.state = "inactive";
       this.beamHits = 0;
       this.glowIntensity = 0;
@@ -138,9 +143,16 @@ window.G1350 = window.G1350 || {};
       if (this.transferFeedbackTimer > 0) {
         this.transferFeedbackTimer = Math.max(0, this.transferFeedbackTimer - dt);
       }
+      if (this.wrongOrderPulse > 0) {
+        this.wrongOrderPulse = Math.max(0, this.wrongOrderPulse - dt * 2.2);
+      }
 
       this.updateSparks(dt);
       return { newlyActivated };
+    }
+
+    triggerWrongOrderWarning() {
+      this.wrongOrderPulse = 1;
     }
 
     spawnSparks(count, isBurst = false) {
@@ -205,13 +217,23 @@ window.G1350 = window.G1350 || {};
         ? "rgba(125, 255, 179, 0.55)"
         : this.isLit
           ? "rgba(255, 186, 82, 0.65)"
-          : "rgba(148, 163, 184, 0.24)";
-      ctx.lineWidth = 1.4;
+          : this.isNextInSequence
+            ? `rgba(255, 210, 125, ${0.42 + Math.sin(elapsedTime * 5) * 0.2})`
+            : "rgba(148, 163, 184, 0.24)";
+      ctx.lineWidth = this.isNextInSequence && !this.isActive ? 2 : 1.4;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.arc(0, 0, this.hitRadius, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+
+      if (this.wrongOrderPulse > 0.02) {
+        ctx.strokeStyle = `rgba(255, 92, 92, ${this.wrongOrderPulse * 0.9})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, this.hitRadius + 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // 3. Standalone receiver housing when not co-mounted on a Gear
       if (!this.isGearMounted) {
@@ -306,8 +328,44 @@ window.G1350 = window.G1350 || {};
       }
       ctx.globalAlpha = 1;
 
-      // 8. Visual feedback badge ("ENERGY TRANSFERRED" / "ACTIVE" / "SYNC RINGS" / dim "INACTIVE")
-      if (this.transferFeedbackTimer > 0) {
+      // 8. Sequence order pip (#1, #2, #3) when part of a required sequence
+      if (this.sequenceOrder !== null) {
+        const px = this.radius * 0.85;
+        const py = -this.radius * 0.85;
+        ctx.fillStyle = this.isActive
+          ? "#1b4332"
+          : this.isNextInSequence
+            ? "#3d2810"
+            : "#161a24";
+        ctx.strokeStyle = this.isActive
+          ? "#7dffb3"
+          : this.isNextInSequence
+            ? "#ffd27d"
+            : "#566178";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px, py, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "700 9.5px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = this.isActive ? "#7dffb3" : this.isNextInSequence ? "#ffd27d" : "#9aa3b2";
+        ctx.fillText(String(this.sequenceOrder), px, py + 0.5);
+        ctx.textBaseline = "alphabetic";
+      }
+
+      // 9. Visual feedback badge ("ENERGY TRANSFERRED" / "WRONG ORDER" / "ACTIVE" / "SYNC RINGS" / dim "INACTIVE")
+      if (this.wrongOrderPulse > 0.1) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.wrongOrderPulse * 1.3);
+        ctx.font = "700 9.5px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ff8585";
+        ctx.fillText(`ACTIVATE #${this.sequenceOrder} IN ORDER`, 0, -this.hitRadius - 14);
+        ctx.restore();
+      } else if (this.transferFeedbackTimer > 0) {
         const fade = Math.min(1, this.transferFeedbackTimer / 0.6);
         const rise = (2.6 - this.transferFeedbackTimer) * 6;
         ctx.save();

@@ -30,6 +30,10 @@ window.G1350 = window.G1350 || {};
       this.puzzleRings = (config.puzzleRings || []).map((r) => new PuzzleRing(r));
       this.gearSystem = new GearSystem(this.gears, this.puzzleRings, { onGearEngage });
       this.receivers = this.buildReceivers(config);
+      this.requiredSequence = Array.isArray(config.requiredSequence) ? config.requiredSequence.slice() : [];
+      this.sequenceIndex = 0;
+      this.sequenceMistakeCount = 0;
+      this.syncReceiverSequenceMetadata();
       this.hazards = (config.hazards || []).map((h) => new Hazard(h));
       this.environment = ns.Environment ? new ns.Environment(config) : null;
       this.operatorMode = config.operatorMode !== false;
@@ -119,8 +123,21 @@ window.G1350 = window.G1350 || {};
       this.feedbackMessage = "";
       this.feedbackKind = "info";
       this.feedbackTimer = 0;
+      this.sequenceIndex = 0;
+      this.sequenceMistakeCount = 0;
+      this.syncReceiverSequenceMetadata();
       this.status = "playing";
       this.elapsedTime = 0;
+    }
+
+    syncReceiverSequenceMetadata() {
+      const expectedId = this.requiredSequence[this.sequenceIndex] || null;
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        const rec = this.receivers[i];
+        const idx = this.requiredSequence.indexOf(rec.id);
+        rec.sequenceOrder = idx >= 0 ? idx + 1 : null;
+        rec.isNextInSequence = Boolean(expectedId && rec.id === expectedId && !rec.isActive);
+      }
     }
 
     update(dt, input) {
@@ -247,13 +264,57 @@ window.G1350 = window.G1350 || {};
 
       let activeReceiversCount = 0;
       const receiverByGearId = new Map();
+      const expectedSeqId = this.requiredSequence.length > 0
+        ? this.requiredSequence[this.sequenceIndex] || null
+        : null;
+
       for (let i = 0; i < this.receivers.length; i += 1) {
         const rec = this.receivers[i];
         rec.isLocked = rec.requiresAlignedRings && !allRingsAlignedNow;
-        const hits = receiverHitCounts.get(rec) || 0;
+        let hits = receiverHitCounts.get(rec) || 0;
+
+        // Enforce required receiver activation sequence when configured
+        if (this.requiredSequence.length > 0 && hits > 0 && !rec.isLatched && !rec.isActive) {
+          const inSequence = rec.sequenceOrder !== null;
+          if (inSequence && rec.id !== expectedSeqId) {
+            hits = 0;
+            const freshWarning = rec.wrongOrderPulse < 0.25;
+            rec.triggerWrongOrderWarning();
+            if (freshWarning) {
+              this.sequenceMistakeCount += 1;
+              const expectedRec = this.receivers.find((r) => r.id === expectedSeqId);
+              this.setFeedback(
+                `Wrong sequence order! Activate #${this.sequenceIndex + 1}${expectedRec ? ` (${expectedRec.label})` : ""} next.`,
+                "danger",
+                2.5
+              );
+            }
+          }
+        }
+
         const result = rec.update(dt, hits);
-        if (result.newlyActivated && typeof this.onReceiverActivate === "function") {
-          this.onReceiverActivate(rec);
+        if (result.newlyActivated) {
+          if (this.requiredSequence.length > 0 && rec.id === expectedSeqId) {
+            this.sequenceIndex += 1;
+            this.syncReceiverSequenceMetadata();
+            if (this.sequenceIndex < this.requiredSequence.length) {
+              const nextRec = this.receivers.find((r) => r.id === this.requiredSequence[this.sequenceIndex]);
+              this.setFeedback(
+                `Sequence ${this.sequenceIndex}/${this.requiredSequence.length} activated! Next: #${this.sequenceIndex + 1}${nextRec ? ` (${nextRec.label})` : ""}.`,
+                "success",
+                2.8
+              );
+            } else {
+              this.setFeedback(
+                `Sequence ${this.sequenceIndex}/${this.requiredSequence.length} complete! All receivers activated in order.`,
+                "success",
+                2.8
+              );
+            }
+          }
+          if (typeof this.onReceiverActivate === "function") {
+            this.onReceiverActivate(rec);
+          }
         }
         if (rec.isActive) activeReceiversCount += 1;
         if (rec.linkedGearId) {
@@ -271,6 +332,23 @@ window.G1350 = window.G1350 || {};
         if (rec.isLocked && (receiverHitCounts.get(rec) || 0) > 0) {
           this.setFeedback("Puzzle Rings are not synchronized yet! Power the Drive Gear first.", "warning", 2.2);
           break;
+        }
+      }
+
+      // Provide warning when an active reflected beam misses or is blocked
+      if (!this.feedbackMessage) {
+        for (let i = 0; i < this.theodolites.length; i += 1) {
+          const theo = this.theodolites[i];
+          if (theo.isActivated && theo.laser.hitMirrors.length > 0 && theo.laser.hitReceivers.size === 0) {
+            this.setFeedback(
+              theo.isBlocked
+                ? "Reflected beam blocked! Adjust the mirror or time the moving shutter."
+                : "Reflected beam missed receiver — rotate the mirror to align.",
+              "warning",
+              1.6
+            );
+            break;
+          }
         }
       }
 
@@ -300,13 +378,14 @@ window.G1350 = window.G1350 || {};
       const allReceiversActive = this.receivers.length === 0 || activeReceiversCount === this.receivers.length;
       const allGearsEnergized = this.gears.length === 0 || energizedCount === this.gears.length;
       const allRingsAligned = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
+      const allSequenceComplete = this.requiredSequence.length === 0 || this.sequenceIndex >= this.requiredSequence.length;
       if (allRingsAligned && !this.wasAllRingsAligned && this.puzzleRings.length > 0) {
         this.wasAllRingsAligned = true;
         this.setFeedback("Puzzle Rings synchronized! Main Forge Receiver unlocked.", "success", 2.6);
       }
       const hasObjectives = this.receivers.length > 0 || this.gears.length > 0 || this.puzzleRings.length > 0;
 
-      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned;
+      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned && allSequenceComplete;
       this.exitUnlocked = this.forgeActivated;
 
       if (this.forgeActivated && this.config.winOnForgeActivated) {
@@ -702,6 +781,8 @@ window.G1350 = window.G1350 || {};
         hazardStatus: this.getHazardStatusLabel(),
         hasMirrors: this.mirrors.length > 0,
         controlTargetLabel: this.getControlTargetLabel(),
+        sequenceDone: this.sequenceIndex,
+        sequenceTotal: this.requiredSequence.length,
         feedbackMessage: this.feedbackMessage,
         feedbackKind: this.feedbackKind,
         completedObjectives,

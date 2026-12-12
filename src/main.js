@@ -20,6 +20,8 @@
       scopeStateValue: document.getElementById("hud-scope-state"),
       laserStatusValue: document.getElementById("hud-laser-status"),
       receiversValue: document.getElementById("hud-receivers"),
+      sequencePill: document.getElementById("hud-sequence-pill"),
+      sequenceValue: document.getElementById("hud-sequence"),
       gearsValue: document.getElementById("hud-gears"),
       gearSyncValue: document.getElementById("hud-gear-sync"),
       hazardStatusValue: document.getElementById("hud-hazard-status"),
