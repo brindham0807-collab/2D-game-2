@@ -41,6 +41,21 @@
       hintCloseButton: document.getElementById("btn-hint-close")
     });
 
+    const tutorialManager = new ns.TutorialManager({
+      introOverlay: document.getElementById("tutorial-intro-overlay"),
+      introTitle: document.getElementById("tutorial-intro-title"),
+      introContinueBtn: document.getElementById("btn-intro-continue"),
+      introSkipBtn: document.getElementById("btn-intro-skip"),
+      banner: document.getElementById("tutorial-banner"),
+      stepBadge: document.getElementById("tutorial-step-badge"),
+      stepText: document.getElementById("tutorial-step-text"),
+      stepHint: document.getElementById("tutorial-step-hint"),
+      prevBtn: document.getElementById("btn-tutorial-prev"),
+      nextBtn: document.getElementById("btn-tutorial-next"),
+      skipBtn: document.getElementById("btn-tutorial-skip"),
+      controlsBar: document.querySelector(".controls-bar")
+    });
+
     const gameManager = new ns.GameManager({
       canvas,
       hud: {
@@ -51,11 +66,16 @@
         resetButton: document.getElementById("btn-reset")
       },
       hudManager,
+      tutorialManager,
       overlay: {
         root: document.getElementById("status-overlay"),
         kicker: document.getElementById("overlay-kicker"),
         title: document.getElementById("overlay-title"),
         message: document.getElementById("overlay-message"),
+        statsRow: document.getElementById("completion-stats"),
+        completionTimeValue: document.getElementById("completion-time-value"),
+        completionAttemptsValue: document.getElementById("completion-attempts-value"),
+        continueButton: document.getElementById("btn-overlay-continue"),
         actionButton: document.getElementById("btn-overlay-action")
       },
       onLevelComplete: (levelNumber) => {
@@ -85,6 +105,9 @@
       },
       onReturnToMenu: () => {
         if (menuManager) menuManager.returnToMainMenu();
+      },
+      onContinueToLevels: () => {
+        if (menuManager) menuManager.returnToLevelSelect();
       },
       isSoundEnabled: () => (menuManager ? menuManager.settings.soundEnabled : audioManager.settings.soundEnabled)
     });

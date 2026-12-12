@@ -480,6 +480,46 @@ window.G1350 = window.G1350 || {};
       if (this.environment) {
         this.environment.renderForeground(ctx);
       }
+
+      if (this.forgeActivated) {
+        this.renderSuccessEffect(ctx);
+      }
+    }
+
+    renderSuccessEffect(ctx) {
+      const pulse = 0.78 + Math.sin(this.elapsedTime * 10) * 0.22;
+      ctx.save();
+
+      // Radiant glowing orange success aura around each active receiver
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        const rec = this.receivers[i];
+        const r = rec.radius * 3.1 * pulse;
+        const grad = ctx.createRadialGradient(rec.x, rec.y, rec.radius * 0.2, rec.x, rec.y, r);
+        grad.addColorStop(0, "rgba(255, 224, 148, 0.42)");
+        grad.addColorStop(0.45, "rgba(255, 118, 38, 0.28)");
+        grad.addColorStop(1, "rgba(255, 106, 43, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(rec.x, rec.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Glowing orange energy surge along the active laser path
+      for (let i = 0; i < this.theodolites.length; i += 1) {
+        const segs = this.theodolites[i].laser.segments;
+        if (!segs || segs.length === 0) continue;
+        ctx.strokeStyle = `rgba(255, 138, 46, ${0.26 * pulse})`;
+        ctx.lineWidth = 22 * pulse;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let j = 0; j < segs.length; j += 1) {
+          ctx.moveTo(segs[j].x1, segs[j].y1);
+          ctx.lineTo(segs[j].x2, segs[j].y2);
+        }
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
     renderSourceNodes(ctx) {

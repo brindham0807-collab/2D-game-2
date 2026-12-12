@@ -268,14 +268,54 @@
           </div>
         </div>
 
+        <div id="tutorial-intro-overlay" class="status-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-intro-title">
+          <div class="overlay-card">
+            <p class="overlay-kicker">SECTOR 01 &bull; BEGINNER FORGE</p>
+            <h2 id="tutorial-intro-title" class="overlay-title">The First Alignment</h2>
+            <p class="overlay-message">
+              Your objective is to connect the starting energy node to the receiving energy node across the chasm using the Cinder-Hearth Theodolite.
+            </p>
+            <div class="overlay-actions">
+              <button id="btn-intro-skip" class="btn btn-slate" type="button">Skip Tutorial</button>
+              <button id="btn-intro-continue" class="btn btn-ember" type="button">Continue</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tutorial-banner" class="tutorial-banner hidden" role="region" aria-label="Interactive tutorial">
+          <div class="tutorial-banner-top">
+            <span id="tutorial-step-badge" class="tutorial-step-badge">STEP 1 / 5</span>
+            <button id="btn-tutorial-skip" class="tutorial-skip-link" type="button">Skip Tutorial</button>
+          </div>
+          <p id="tutorial-step-text" class="tutorial-step-text">Use the theodolite to aim your laser.</p>
+          <div class="tutorial-banner-bottom">
+            <span id="tutorial-step-hint" class="tutorial-step-hint">Click Next or adjust your aim.</span>
+            <div class="tutorial-nav">
+              <button id="btn-tutorial-prev" class="btn btn-slate btn-sm" type="button" disabled>&larr; Back</button>
+              <button id="btn-tutorial-next" class="btn btn-brass btn-sm" type="button">Next &rarr;</button>
+            </div>
+          </div>
+        </div>
+
         <div id="status-overlay" class="status-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
           <div class="overlay-card">
-            <p id="overlay-kicker" class="overlay-kicker">SECTOR CALIBRATED</p>
-            <h2 id="overlay-title" class="overlay-title">Level Complete</h2>
+            <p id="overlay-kicker" class="overlay-kicker">LEVEL COMPLETED!</p>
+            <h2 id="overlay-title" class="overlay-title">The First Alignment</h2>
             <p id="overlay-message" class="overlay-message"></p>
-            <div class="overlay-actions">
+            <div id="completion-stats" class="completion-stats">
+              <div class="completion-stat">
+                <span class="completion-stat-label">Completion Time</span>
+                <span id="completion-time-value" class="completion-stat-value">00:00</span>
+              </div>
+              <div class="completion-stat">
+                <span class="completion-stat-label">Attempts</span>
+                <span id="completion-attempts-value" class="completion-stat-value">1</span>
+              </div>
+            </div>
+            <div class="overlay-actions overlay-actions-wrap">
+              <button id="btn-overlay-continue" class="btn btn-ember" type="button">Continue</button>
+              <button id="btn-overlay-action" class="btn btn-brass" type="button">Replay Level</button>
               <button id="btn-overlay-menu" class="btn btn-slate" type="button">Main Menu</button>
-              <button id="btn-overlay-action" class="btn btn-ember" type="button">Replay Sector</button>
             </div>
           </div>
         </div>
@@ -326,6 +366,7 @@
   <script defer src="src/core/GameManager.js"></script>
   <script defer src="src/ui/WorkshopBackground.js"></script>
   <script defer src="src/ui/HUDManager.js"></script>
+  <script defer src="src/ui/TutorialManager.js"></script>
   <script defer src="src/ui/MenuManager.js"></script>
   <script defer src="src/main.js"></script>
 </body>

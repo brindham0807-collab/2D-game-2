@@ -179,23 +179,28 @@ window.G1350 = window.G1350 || {};
       }, TRANSITION_MS);
     }
 
-    returnToMainMenu() {
+    returnToMainMenu(targetScreen = "main") {
       if (this.isTransitioning || this.currentView !== "game") return;
       this.isTransitioning = true;
 
       this.gameManager.stopGameplay();
       this.progress = Storage.loadProgress();
       this.renderLevelCards();
+      this.clearLevelNotice();
 
       this.el.gameShell.classList.add("is-hidden");
       this.el.menuRoot.classList.remove("is-hidden");
       this.background.start();
-      this.activateScreen("main");
-      this.currentView = "main";
+      this.activateScreen(targetScreen);
+      this.currentView = targetScreen;
 
       window.setTimeout(() => {
         this.isTransitioning = false;
       }, TRANSITION_MS);
+    }
+
+    returnToLevelSelect() {
+      this.returnToMainMenu("levels");
     }
 
     activateScreen(viewName) {

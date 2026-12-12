@@ -27,6 +27,7 @@ window.G1350 = window.G1350 || {};
       canvas,
       hud,
       hudManager = null,
+      tutorialManager = null,
       overlay,
       onLevelComplete = null,
       onHazardHit = null,
@@ -35,12 +36,14 @@ window.G1350 = window.G1350 || {};
       onGearEngage = null,
       onSoundToggle = null,
       onReturnToMenu = null,
+      onContinueToLevels = null,
       isSoundEnabled = () => true
     }) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.hud = hud;
       this.hudManager = hudManager;
+      this.tutorialManager = tutorialManager;
       this.overlay = overlay;
       this.onLevelComplete = onLevelComplete;
       this.onHazardHit = onHazardHit;
@@ -49,11 +52,13 @@ window.G1350 = window.G1350 || {};
       this.onGearEngage = onGearEngage;
       this.onSoundToggle = onSoundToggle;
       this.onReturnToMenu = onReturnToMenu;
+      this.onContinueToLevels = onContinueToLevels;
       this.isSoundEnabled = isSoundEnabled;
 
       this.logicalWidth = 960;
       this.logicalHeight = 540;
       this.currentLevelNumber = 1;
+      this.attempts = 1;
       this.level = null;
       this.isRunning = false;
       this.isPaused = false;
@@ -104,6 +109,9 @@ window.G1350 = window.G1350 || {};
       if (this.hudManager) {
         this.hudManager.hidePauseModal();
         this.hudManager.hideHintModal();
+      }
+      if (this.tutorialManager) {
+        this.tutorialManager.reset();
       }
       if (this.rafId !== null) {
         cancelAnimationFrame(this.rafId);
@@ -184,6 +192,7 @@ window.G1350 = window.G1350 || {};
       if (!config) return;
 
       this.currentLevelNumber = levelNumber;
+      this.attempts = 1;
       this.logicalWidth = config.bounds.width;
       this.logicalHeight = config.bounds.height;
       this.isPaused = false;
@@ -206,11 +215,15 @@ window.G1350 = window.G1350 || {};
         this.hudManager.hidePauseModal();
         this.hudManager.hideHintModal();
       }
+      if (this.tutorialManager) {
+        this.tutorialManager.startForLevel(config);
+      }
       this.syncHud();
     }
 
     resetCurrentLevel() {
       if (!this.level) return;
+      this.attempts += 1;
       this.isPaused = false;
       this.isHintOpen = false;
       this.clearInput();
@@ -220,6 +233,9 @@ window.G1350 = window.G1350 || {};
       if (this.hudManager) {
         this.hudManager.hidePauseModal();
         this.hudManager.hideHintModal();
+      }
+      if (this.tutorialManager && this.tutorialManager.phase === "intro") {
+        this.tutorialManager.beginSteps(this.level);
       }
       this.lastTimestamp = performance.now();
       this.syncHud();
@@ -258,16 +274,37 @@ window.G1350 = window.G1350 || {};
         });
       }
 
-      this.overlay.actionButton.addEventListener("click", () => {
-        if (this.level && this.level.status === "complete") {
+      if (this.overlay.continueButton) {
+        this.overlay.continueButton.addEventListener("click", () => {
           const next = this.currentLevelNumber + 1;
           if (LevelRegistry.hasLevel(next)) {
             this.loadLevel(next);
             return;
           }
-        }
+          if (typeof this.onContinueToLevels === "function") {
+            this.onContinueToLevels();
+          }
+        });
+      }
+
+      this.overlay.actionButton.addEventListener("click", () => {
         this.resetCurrentLevel();
       });
+
+      if (this.tutorialManager) {
+        this.tutorialManager.bindEvents({
+          onIntroContinue: () => {
+            this.lastTimestamp = performance.now();
+            this.tutorialManager.captureStepBaseline(this.level);
+          },
+          onSkip: () => {
+            this.lastTimestamp = performance.now();
+          },
+          onFinish: () => {
+            this.lastTimestamp = performance.now();
+          }
+        });
+      }
 
       this.bindTouchButtons();
       this.bindCanvasPointerAim();
@@ -275,7 +312,7 @@ window.G1350 = window.G1350 || {};
 
     bindCanvasPointerAim() {
       const aimTowardEvent = (event) => {
-        if (!this.isRunning || this.isPaused || this.isHintOpen || !this.level || this.level.status !== "playing") return;
+        if (!this.isRunning || this.isPaused || this.isHintOpen || (this.tutorialManager && this.tutorialManager.isBlockingGameplay()) || !this.level || this.level.status !== "playing") return;
         const rect = this.canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
 
@@ -305,7 +342,7 @@ window.G1350 = window.G1350 || {};
     }
 
     activateMechanism() {
-      if (!this.isRunning || this.isPaused || this.isHintOpen || !this.level || this.level.status !== "playing") return;
+      if (!this.isRunning || this.isPaused || this.isHintOpen || (this.tutorialManager && this.tutorialManager.isBlockingGameplay()) || !this.level || this.level.status !== "playing") return;
       const result = this.level.activateActiveTheodolite();
       if (result && typeof this.onMechanismActivate === "function") {
         this.onMechanismActivate(result);
@@ -371,7 +408,7 @@ window.G1350 = window.G1350 || {};
         return;
       }
 
-      if (this.isPaused || this.isHintOpen) return;
+      if (this.isPaused || this.isHintOpen || (this.tutorialManager && this.tutorialManager.isBlockingGameplay())) return;
 
       if ((event.code === "Enter" || event.code === "Space") && this.level && this.level.status !== "playing") {
         event.preventDefault();
@@ -421,10 +458,17 @@ window.G1350 = window.G1350 || {};
       const dt = Math.min(rawDt, 0.05);
 
       if (this.level) {
-        if (!this.isPaused && !this.isHintOpen) {
+        const tutorialBlocking = Boolean(this.tutorialManager && this.tutorialManager.isBlockingGameplay());
+        if (!this.isPaused && !this.isHintOpen && !tutorialBlocking) {
           this.level.update(dt, this.input);
+          if (this.tutorialManager) {
+            this.tutorialManager.update(this.level);
+          }
         }
         this.level.render(this.ctx);
+        if (this.tutorialManager) {
+          this.tutorialManager.renderCanvasHighlights(this.ctx, this.level, this.level.elapsedTime);
+        }
         this.syncHud();
         this.syncOverlay();
       }
@@ -469,6 +513,12 @@ window.G1350 = window.G1350 || {};
         if (typeof this.onHazardHit === "function") {
           this.onHazardHit();
         }
+        if (this.overlay.statsRow) {
+          this.overlay.statsRow.classList.add("hidden");
+        }
+        if (this.overlay.continueButton) {
+          this.overlay.continueButton.classList.add("hidden");
+        }
         this.overlay.kicker.textContent = "THERMAL CONTACT";
         this.overlay.title.textContent = "Surveyor Singed";
         this.overlay.message.textContent = "Avoid active thermal vents while aligning the Theodolite and moving to the exit.";
@@ -478,18 +528,34 @@ window.G1350 = window.G1350 || {};
       }
 
       if (status === "complete") {
+        if (this.tutorialManager) {
+          this.tutorialManager.finish();
+        }
         if (typeof this.onLevelComplete === "function") {
           this.onLevelComplete(this.currentLevelNumber);
         }
-        const hasNext = LevelRegistry.hasLevel(this.currentLevelNumber + 1);
-        this.overlay.kicker.textContent = "SECTOR CALIBRATED";
-        this.overlay.title.textContent = `${this.level.name} Complete`;
+        const safeSeconds = Math.max(0, Math.floor(this.level.elapsedTime || 0));
+        const timeStr = `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
+
+        this.overlay.kicker.textContent = "LEVEL COMPLETED!";
+        this.overlay.title.textContent = this.level.name;
         this.overlay.message.textContent = this.level.config.completionMessage
           ? this.level.config.completionMessage
-          : hasNext
-            ? "Energy circuit synchronized and exit hatch unlocked."
-            : "Level complete! Next sector is now unlocked in Level Selection.";
-        this.overlay.actionButton.textContent = hasNext ? "Next Sector" : "Replay Sector";
+          : "Energy connection established! The next sector is now unlocked.";
+
+        if (this.overlay.completionTimeValue) {
+          this.overlay.completionTimeValue.textContent = timeStr;
+        }
+        if (this.overlay.completionAttemptsValue) {
+          this.overlay.completionAttemptsValue.textContent = String(this.attempts);
+        }
+        if (this.overlay.statsRow) {
+          this.overlay.statsRow.classList.remove("hidden");
+        }
+        if (this.overlay.continueButton) {
+          this.overlay.continueButton.classList.remove("hidden");
+        }
+        this.overlay.actionButton.textContent = "Replay Level";
         this.overlay.root.classList.remove("hidden");
       }
     }
