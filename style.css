@@ -1282,3 +1282,119 @@ body {
     flex: 1;
   }
 }
+
+/* Phase 17: Final Victory Screen & Saved Champion Badge */
+.menu-victory-badge {
+  margin: 0 auto 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 255, 179, 0.55);
+  background: rgba(20, 48, 34, 0.85);
+  color: #7dffb3;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.menu-victory-badge.hidden {
+  display: none;
+}
+
+.victory-overlay {
+  background: radial-gradient(circle at center, rgba(42, 18, 8, 0.86) 0%, rgba(7, 8, 13, 0.92) 100%);
+  overflow-y: auto;
+}
+
+.victory-card {
+  max-width: 520px;
+  max-height: 100%;
+  overflow-y: auto;
+  border-color: #ffd27d;
+  box-shadow: 0 0 42px rgba(255, 128, 38, 0.36), 0 18px 46px rgba(0, 0, 0, 0.75);
+}
+
+.victory-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe49c 0%, #ff7b29 70%, #5c1e0b 100%);
+  color: #160c05;
+  font-size: 1.45rem;
+  box-shadow: 0 0 22px rgba(255, 168, 64, 0.75);
+}
+
+.victory-kicker {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #ffd27d;
+}
+
+.victory-title {
+  margin: 0 0 4px;
+  font-size: 1.28rem;
+  color: #fff6e5;
+}
+
+.victory-subtitle {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #7dffb3;
+}
+
+.victory-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.victory-results-panel {
+  margin: 0 0 14px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(12, 14, 21, 0.88);
+  border: 1px solid rgba(212, 155, 75, 0.45);
+  text-align: left;
+}
+
+.victory-results-panel.hidden {
+  display: none;
+}
+
+.victory-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.victory-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(28, 32, 44, 0.78);
+  font-size: 0.78rem;
+  color: var(--text-ivory);
+}
+
+.victory-result-meta {
+  color: #ffcb77;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .victory-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}

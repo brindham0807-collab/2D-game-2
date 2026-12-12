@@ -14,14 +14,15 @@ window.G1350 = window.G1350 || {};
     id: 5,
     name: "The Ember Core",
     difficulty: "Master",
-    objective: "Awaken all three surrounding gear systems, align the mirrors, charge both condensers past hazards, and awaken the central Ember Core.",
-    hint: "Stage 1: Fire at 180° (powers West & East Gear Trains simultaneously!) and 090° (South Gear Train). Stage 2: Rotate M1 & M2 to ~111°. Stage 3: Set M4 (~045°), aim Theodolite at ~221°, and time past Drafts N & S when rotating gates open to power both Condensers. Stage 4: Set M5 (~118°) & M6 (~062°), then fire at ~236° past Draft Center when both rotating gates open!",
-    completionMessage: "The ancient Ember Core blazes back to life! Every gear ring, rotating gate, and ember beam across G1350 is now synchronized.",
+    objective: "Awaken the three gear systems, align the optical paths, charge both condensers, ignite the Ember Core, then stabilize the unstable Final Surge sequence.",
+    hint: "Stages 1–4 awaken the Ember Core. When the Core turns unstable: Stage 5 fires at ~209° (Overflow Gear/Ring NW past Draft West), Stage 6 sets M7 (~147°) & fires at ~032° into Harmonic Relay, and Stage 7 fires back at ~236° through M5/M6 past Draft Crown to restore THE EMBER CORE!",
+    completionMessage: "You stabilized the unstable Ember Core and completed every trial of G1350: Ember Theodolite!",
     bounds: { width: 960, height: 540 },
     playerSpawn: { x: 432, y: 270 },
     operatorMode: true,
     winOnForgeActivated: true,
-    completionDelay: 1.0,
+    finalVictoryOnComplete: true,
+    completionDelay: 2.8,
     hideExit: true,
     exit: { x: 480, y: 270, radius: 44 },
     stages: [
@@ -71,9 +72,44 @@ window.G1350 = window.G1350 || {};
       },
       {
         id: "l5-stage-4",
-        name: "Stage 4: Awaken the Ember Core",
-        objective: "Rotate M5 (~118°) and M6 (~062°), then fire at ~236° past Draft Center as both rotating gates open to awaken the Ember Core!",
-        hint: "Stage 4 – Awaken the Ember Core: Both Wing Lances are now active through M1 & M2! Rotate Crown Mirrors M5 (~118°) and M6 (~062°), aim Central Theodolite at ~236°, and fire past Draft Center while North & South Rotating Gates open so all 3 beams ignite THE EMBER CORE!",
+        name: "Stage 4: Ignite the Ember Core",
+        objective: "Rotate M5 (~118°) and M6 (~062°), then fire at ~236° past Draft Crown as both rotating gates open to trigger Core Ignition.",
+        hint: "Stage 4 – Ignite the Ember Core: Both Wing Lances are active through M1 & M2! Set Crown Mirrors M5 (~118°) and M6 (~062°), aim Central Theodolite at ~236°, and fire past Draft Crown when both rotating gates open.",
+        allowedReceiverIds: ["rec-l5-core"],
+        requiredReceiverIds: ["rec-l5-core"],
+        requiredGearIds: [],
+        requiredRingIds: [],
+        onCompleteTriggerUnstableCore: true,
+        unstableResetReceiverIds: ["rec-l5-core"],
+        resetOnHazard: { receiverIds: ["rec-l5-core"] }
+      },
+      {
+        id: "l5-stage-5",
+        name: "Final 1/3: Stabilize Overflow Gears",
+        objective: "Core Unstable! Aim Theodolite at ~209° past Draft West to charge Overflow Drive and lock the Overflow Ring.",
+        hint: "Final Trial 1/3: Watch Charcoal Draft West's pre-move warning, aim Central Theodolite NW (~209°) into Overflow Drive (170, 98), and lock the final stabilizer gear train & ring!",
+        allowedReceiverIds: ["rec-l5-fin-1"],
+        requiredReceiverIds: ["rec-l5-fin-1"],
+        requiredGearIds: ["gear-l5-fin-a", "gear-l5-fin-b"],
+        requiredRingIds: ["ring-l5-fin"],
+        resetOnHazard: { receiverIds: ["rec-l5-fin-1"], gearIds: ["gear-l5-fin-a"] }
+      },
+      {
+        id: "l5-stage-6",
+        name: "Final 2/3: Reroute Harmonic Deflector",
+        objective: "Rotate Mirror M7 (SE) to ~147° and fire Central Theodolite at ~032° into Harmonic Relay.",
+        hint: "Final Trial 2/3: Select Mirror M7 in the SE corner and rotate to ~147°, then aim Central Theodolite SE (~032°) so the reflected beam charges Harmonic Relay!",
+        allowedReceiverIds: ["rec-l5-fin-2"],
+        requiredReceiverIds: ["rec-l5-fin-2"],
+        requiredGearIds: [],
+        requiredRingIds: [],
+        resetOnHazard: { receiverIds: ["rec-l5-fin-2"] }
+      },
+      {
+        id: "l5-stage-7",
+        name: "Final 3/3: Restore The Ember Core",
+        objective: "Aim Central Theodolite back to ~236° through M5 & M6 past Draft Crown while both gates open to permanently restore THE EMBER CORE!",
+        hint: "Final Trial 3/3: Aim Central Theodolite back to ~236° through M5 (~118°) & M6 (~062°) past Draft Crown while North & South Core Gates open so all 3 final beams stabilize THE EMBER CORE!",
         allowedReceiverIds: ["rec-l5-core"],
         requiredReceiverIds: ["rec-l5-core"],
         requiredGearIds: [],
@@ -90,7 +126,7 @@ window.G1350 = window.G1350 || {};
       { x: 248, y: 158, width: 22, height: 64 },
       { x: 690, y: 158, width: 22, height: 64 },
       { x: 248, y: 318, width: 22, height: 64 },
-      { x: 690, y: 318, width: 22, height: 64 }
+      { x: 690, y: 318, width: 22, height: 54 }
     ],
     obstacles: [],
     movingPlatforms: [],
@@ -195,6 +231,15 @@ window.G1350 = window.G1350 || {};
         length: 56,
         angleDeg: 32,
         rotationSpeedDeg: 55
+      },
+      {
+        id: "mirror-l5-7",
+        label: "M7",
+        x: 775,
+        y: 452,
+        length: 62,
+        angleDeg: 105,
+        rotationSpeedDeg: 55
       }
     ],
     targetAreas: [],
@@ -218,7 +263,7 @@ window.G1350 = window.G1350 || {};
         angleDeg: 270,
         minAngleDeg: 0,
         maxAngleDeg: 360,
-        targetAnglesDeg: [180, 90, 221, 235.6],
+        targetAnglesDeg: [180, 90, 221, 235.6, 209.0, 31.7],
         alignmentToleranceDeg: 3.2,
         rotationSpeedDeg: 70,
         activated: false,
@@ -336,6 +381,29 @@ window.G1350 = window.G1350 || {};
         teeth: 12,
         material: "iron",
         role: "driven"
+      },
+      // Final Trial Overflow Gear Train (NW): 10T -> 14T
+      {
+        id: "gear-l5-fin-a",
+        x: 170,
+        y: 98,
+        radius: 20,
+        teeth: 10,
+        material: "bronze",
+        role: "receptor",
+        driveDirection: 1,
+        driveSpeed: 2.3,
+        chargeRate: 1.45,
+        decayRate: 0.45
+      },
+      {
+        id: "gear-l5-fin-b",
+        x: 122,
+        y: 98,
+        radius: 28,
+        teeth: 14,
+        material: "iron",
+        role: "driven"
       }
     ],
     puzzleRings: [
@@ -377,6 +445,20 @@ window.G1350 = window.G1350 || {};
         drivenByGearId: "gear-l5-3b",
         ratio: 0.78,
         angleDeg: 64,
+        targetAngleDeg: 0,
+        toleranceDeg: 14,
+        latchOnAligned: true
+      },
+      {
+        id: "ring-l5-fin",
+        x: 122,
+        y: 98,
+        radius: 38,
+        innerRadius: 31,
+        teeth: 16,
+        drivenByGearId: "gear-l5-fin-b",
+        ratio: 0.72,
+        angleDeg: -70,
         targetAngleDeg: 0,
         toleranceDeg: 14,
         latchOnAligned: true
@@ -447,6 +529,30 @@ window.G1350 = window.G1350 || {};
         label: "SOUTH CONDENSER"
       },
       {
+        id: "rec-l5-fin-1",
+        x: 170,
+        y: 98,
+        radius: 20,
+        toleranceRadius: 5,
+        chargeRate: 1.45,
+        decayRate: 0.45,
+        linkedGearId: "gear-l5-fin-a",
+        isGearMounted: true,
+        latchOnActivate: true,
+        label: "OVERFLOW DRIVE"
+      },
+      {
+        id: "rec-l5-fin-2",
+        x: 742,
+        y: 210,
+        radius: 22,
+        toleranceRadius: 6,
+        chargeRate: 1.55,
+        decayRate: 0.45,
+        latchOnActivate: true,
+        label: "HARMONIC RELAY"
+      },
+      {
         id: "rec-l5-core",
         x: 480,
         y: 270,
@@ -467,13 +573,13 @@ window.G1350 = window.G1350 || {};
         id: "draft-l5-w",
         kind: "charcoal_draft",
         x: 320,
-        y: 220,
+        y: 174,
         radius: 17,
         waypoints: [
-          { x: 320, y: 220 },
+          { x: 320, y: 174 },
           { x: 320, y: 320 }
         ],
-        speed: 48,
+        speed: 52,
         patrolPhase: 0.35,
         pauseAtStart: 1.15,
         pauseAtEnd: 1.15,

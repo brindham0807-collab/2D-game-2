@@ -259,6 +259,9 @@ window.G1350 = window.G1350 || {};
         { x: 244, y: 66, width: 72, height: 62, label: "NW MIRROR" },
         { x: 644, y: 412, width: 72, height: 62, label: "SE MIRROR" },
         { x: 358, y: 116, width: 244, height: 60, label: "CROWN MIRRORS" },
+        { x: 88, y: 64, width: 114, height: 60, label: "OVERFLOW TRAIN" },
+        { x: 740, y: 420, width: 70, height: 58, label: "DEFLECTOR BAY" },
+        { x: 714, y: 180, width: 56, height: 58, label: "HARMONIC RELAY" },
         { x: 406, y: 196, width: 148, height: 148, label: "EMBER CORE DAIS" }
       ],
       furnaces: [

@@ -13,7 +13,11 @@ window.G1350 = window.G1350 || {};
 
   const DEFAULT_PROGRESS = {
     highestUnlocked: 1,
-    completedLevels: []
+    completedLevels: [],
+    levelStats: {},
+    victoryCompleted: false,
+    victoryTimestamp: null,
+    finalScore: 0
   };
 
   /**
@@ -54,16 +58,23 @@ window.G1350 = window.G1350 || {};
         const highest = typeof parsed.highestUnlocked === "number"
           ? Math.max(1, Math.min(5, Math.floor(parsed.highestUnlocked)))
           : 1;
+        const levelStats = parsed.levelStats && typeof parsed.levelStats === "object"
+          ? parsed.levelStats
+          : {};
         return {
           highestUnlocked: highest,
-          completedLevels: completed
+          completedLevels: completed,
+          levelStats,
+          victoryCompleted: Boolean(parsed.victoryCompleted),
+          victoryTimestamp: parsed.victoryTimestamp || null,
+          finalScore: typeof parsed.finalScore === "number" ? parsed.finalScore : 0
         };
       } catch (_err) {
         return { ...DEFAULT_PROGRESS };
       }
     },
 
-    markLevelCompleted(levelNumber, maxLevels = 5) {
+    markLevelCompleted(levelNumber, maxLevels = 5, stats = null) {
       const progress = this.loadProgress();
       if (!progress.completedLevels.includes(levelNumber)) {
         progress.completedLevels.push(levelNumber);
@@ -72,6 +83,62 @@ window.G1350 = window.G1350 || {};
       if (levelNumber >= progress.highestUnlocked && levelNumber < maxLevels) {
         progress.highestUnlocked = levelNumber + 1;
       }
+
+      if (stats && typeof stats === "object") {
+        const key = String(levelNumber);
+        const prev = progress.levelStats[key] || {};
+        const sec = Math.max(1, Math.round(stats.elapsedSeconds || 0));
+        const att = Math.max(1, Number(stats.attempts) || 1);
+        progress.levelStats[key] = {
+          levelNumber,
+          elapsedSeconds: sec,
+          bestSeconds: prev.bestSeconds ? Math.min(prev.bestSeconds, sec) : sec,
+          attempts: att,
+          collisions: Number(stats.collisions) || 0,
+          mistakes: Number(stats.mistakes) || 0,
+          completed: true
+        };
+      }
+
+      try {
+        window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+      } catch (_err) {
+        // Ignore storage errors.
+      }
+      return progress;
+    },
+
+    computeTotalGameSeconds(progress) {
+      const p = progress || this.loadProgress();
+      let sum = 0;
+      for (let id = 1; id <= 5; id += 1) {
+        const st = p.levelStats && p.levelStats[String(id)];
+        if (st && typeof st.elapsedSeconds === "number") {
+          sum += st.elapsedSeconds;
+        }
+      }
+      return sum;
+    },
+
+    computeFinalScore(progress) {
+      const p = progress || this.loadProgress();
+      let score = p.completedLevels.length * 1000;
+      for (let id = 1; id <= 5; id += 1) {
+        const st = p.levelStats && p.levelStats[String(id)];
+        if (st) {
+          const speedBonus = Math.max(0, 300 - Math.min(300, st.elapsedSeconds || 0));
+          const precisionBonus = Math.max(0, 200 - (st.attempts - 1) * 40 - (st.mistakes || 0) * 25);
+          score += speedBonus + precisionBonus;
+        }
+      }
+      return Math.max(0, Math.round(score));
+    },
+
+    markGameVictory(levelNumber, finalStats = null) {
+      const progress = this.markLevelCompleted(levelNumber, 5, finalStats);
+      progress.victoryCompleted = true;
+      progress.victoryTimestamp = progress.victoryTimestamp || Date.now();
+      progress.finalScore = this.computeFinalScore(progress);
       try {
         window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
       } catch (_err) {

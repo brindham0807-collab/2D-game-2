@@ -34,9 +34,12 @@ window.G1350 = window.G1350 || {};
       onMechanismActivate = null,
       onReceiverActivate = null,
       onGearEngage = null,
+      onStageComplete = null,
+      onCoreUnstable = null,
       onSoundToggle = null,
       onReturnToMenu = null,
       onContinueToLevels = null,
+      victoryOverlay = null,
       isSoundEnabled = () => true
     }) {
       this.canvas = canvas;
@@ -45,11 +48,14 @@ window.G1350 = window.G1350 || {};
       this.hudManager = hudManager;
       this.tutorialManager = tutorialManager;
       this.overlay = overlay;
+      this.victoryOverlay = victoryOverlay;
       this.onLevelComplete = onLevelComplete;
       this.onHazardHit = onHazardHit;
       this.onMechanismActivate = onMechanismActivate;
       this.onReceiverActivate = onReceiverActivate;
       this.onGearEngage = onGearEngage;
+      this.onStageComplete = onStageComplete;
+      this.onCoreUnstable = onCoreUnstable;
       this.onSoundToggle = onSoundToggle;
       this.onReturnToMenu = onReturnToMenu;
       this.onContinueToLevels = onContinueToLevels;
@@ -207,6 +213,16 @@ window.G1350 = window.G1350 || {};
           if (typeof this.onGearEngage === "function") {
             this.onGearEngage(edge);
           }
+        },
+        onStageComplete: (stage, stageIndex) => {
+          if (typeof this.onStageComplete === "function") {
+            this.onStageComplete(stage, stageIndex);
+          }
+        },
+        onCoreUnstable: (stage) => {
+          if (typeof this.onCoreUnstable === "function") {
+            this.onCoreUnstable(stage);
+          }
         }
       });
       this.overlayShownForStatus = null;
@@ -295,6 +311,29 @@ window.G1350 = window.G1350 || {};
       this.overlay.actionButton.addEventListener("click", () => {
         this.resetCurrentLevel();
       });
+
+      if (this.victoryOverlay) {
+        if (this.victoryOverlay.playAgainButton) {
+          this.victoryOverlay.playAgainButton.addEventListener("click", () => {
+            this.hideOverlay();
+            this.startLevel(1);
+          });
+        }
+        if (this.victoryOverlay.resultsButton && this.victoryOverlay.resultsPanel) {
+          this.victoryOverlay.resultsButton.addEventListener("click", () => {
+            const isHidden = this.victoryOverlay.resultsPanel.classList.toggle("hidden");
+            this.victoryOverlay.resultsButton.textContent = isHidden ? "View Level Results" : "Hide Level Results";
+          });
+        }
+        if (this.victoryOverlay.menuButton) {
+          this.victoryOverlay.menuButton.addEventListener("click", () => {
+            this.hideOverlay();
+            if (typeof this.onReturnToMenu === "function") {
+              this.onReturnToMenu();
+            }
+          });
+        }
+      }
 
       if (this.tutorialManager) {
         this.tutorialManager.bindEvents({
@@ -557,9 +596,25 @@ window.G1350 = window.G1350 || {};
         if (this.tutorialManager) {
           this.tutorialManager.finish();
         }
+        const levelStats = {
+          elapsedSeconds: this.level.elapsedTime || 0,
+          attempts: this.attempts || 1,
+          collisions: this.level.collisionCount || 0,
+          mistakes: (this.level.sequenceMistakeCount || 0) + (this.level.stageMistakeCount || 0)
+        };
         if (typeof this.onLevelComplete === "function") {
-          this.onLevelComplete(this.currentLevelNumber);
+          this.onLevelComplete(this.currentLevelNumber, levelStats);
         }
+
+        const isFinalVictory = Boolean(
+          this.victoryOverlay && this.victoryOverlay.root
+          && (this.level.config.finalVictoryOnComplete || this.currentLevelNumber === LevelRegistry.TOTAL_PLANNED_LEVELS)
+        );
+        if (isFinalVictory) {
+          this.showVictoryOverlay();
+          return;
+        }
+
         const safeSeconds = Math.max(0, Math.floor(this.level.elapsedTime || 0));
         const timeStr = `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
 
@@ -590,8 +645,52 @@ window.G1350 = window.G1350 || {};
       }
     }
 
+    showVictoryOverlay() {
+      if (!this.victoryOverlay || !this.victoryOverlay.root) return;
+      this.overlay.root.classList.add("hidden");
+
+      const progress = ns.Storage ? ns.Storage.loadProgress() : { completedLevels: [5], levelStats: {}, finalScore: 0 };
+      const totalSec = ns.Storage ? ns.Storage.computeTotalGameSeconds(progress) : Math.floor(this.level.elapsedTime || 0);
+      const totalTimeStr = `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
+      const score = progress.finalScore || (ns.Storage ? ns.Storage.computeFinalScore(progress) : 0);
+
+      if (this.victoryOverlay.totalTimeValue) {
+        this.victoryOverlay.totalTimeValue.textContent = totalTimeStr;
+      }
+      if (this.victoryOverlay.completedLevelsValue) {
+        this.victoryOverlay.completedLevelsValue.textContent = `${progress.completedLevels.length} / ${LevelRegistry.TOTAL_PLANNED_LEVELS}`;
+      }
+      if (this.victoryOverlay.finalScoreValue) {
+        this.victoryOverlay.finalScoreValue.textContent = score.toLocaleString();
+      }
+      if (this.victoryOverlay.resultsPanel) {
+        this.victoryOverlay.resultsPanel.classList.add("hidden");
+      }
+      if (this.victoryOverlay.resultsButton) {
+        this.victoryOverlay.resultsButton.textContent = "View Level Results";
+      }
+      if (this.victoryOverlay.resultsList) {
+        const summaries = LevelRegistry.getLevelSummaries();
+        this.victoryOverlay.resultsList.innerHTML = summaries.map((meta) => {
+          const st = progress.levelStats && progress.levelStats[String(meta.id)];
+          const isDone = progress.completedLevels.includes(meta.id);
+          const sec = st && typeof st.elapsedSeconds === "number" ? st.elapsedSeconds : null;
+          const timeLabel = sec !== null
+            ? `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`
+            : "--:--";
+          const att = st && st.attempts ? `${st.attempts} att` : (isDone ? "Done" : "Pending");
+          return `<div class="victory-result-row"><span>Sector 0${meta.id}: ${meta.title}</span><span class="victory-result-meta">${timeLabel} &bull; ${att}</span></div>`;
+        }).join("");
+      }
+
+      this.victoryOverlay.root.classList.remove("hidden");
+    }
+
     hideOverlay() {
       this.overlay.root.classList.add("hidden");
+      if (this.victoryOverlay && this.victoryOverlay.root) {
+        this.victoryOverlay.root.classList.add("hidden");
+      }
     }
   }
 

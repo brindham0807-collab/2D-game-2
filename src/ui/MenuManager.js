@@ -25,6 +25,7 @@ window.G1350 = window.G1350 || {};
     init() {
       this.audio.updateSettings(this.settings);
       this.syncSettingsUI();
+      this.syncVictoryBadge();
       this.renderLevelCards();
       this.bindEvents();
       this.updateFullscreenButton();
@@ -185,6 +186,7 @@ window.G1350 = window.G1350 || {};
 
       this.gameManager.stopGameplay();
       this.progress = Storage.loadProgress();
+      this.syncVictoryBadge();
       this.renderLevelCards();
       this.clearLevelNotice();
 
@@ -347,8 +349,20 @@ window.G1350 = window.G1350 || {};
       }
     }
 
-    handleLevelComplete(levelNumber) {
-      this.progress = Storage.markLevelCompleted(levelNumber, LevelRegistry.TOTAL_PLANNED_LEVELS);
+    syncVictoryBadge() {
+      if (!this.el.victoryBadge) return;
+      const done = Boolean(this.progress && this.progress.victoryCompleted);
+      this.el.victoryBadge.classList.toggle("hidden", !done);
+    }
+
+    handleLevelComplete(levelNumber, stats = null) {
+      if (levelNumber === LevelRegistry.TOTAL_PLANNED_LEVELS) {
+        this.progress = Storage.markGameVictory(levelNumber, stats);
+        this.syncVictoryBadge();
+        this.audio.playVictoryFanfare();
+        return;
+      }
+      this.progress = Storage.markLevelCompleted(levelNumber, LevelRegistry.TOTAL_PLANNED_LEVELS, stats);
       this.audio.playUnlockChime();
     }
 

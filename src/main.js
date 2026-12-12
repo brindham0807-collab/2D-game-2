@@ -85,8 +85,23 @@
         continueButton: document.getElementById("btn-overlay-continue"),
         actionButton: document.getElementById("btn-overlay-action")
       },
-      onLevelComplete: (levelNumber) => {
-        if (menuManager) menuManager.handleLevelComplete(levelNumber);
+      victoryOverlay: {
+        root: document.getElementById("victory-overlay"),
+        kicker: document.getElementById("victory-kicker"),
+        title: document.getElementById("victory-title"),
+        subtitle: document.getElementById("victory-subtitle"),
+        message: document.getElementById("victory-message"),
+        totalTimeValue: document.getElementById("victory-total-time"),
+        completedLevelsValue: document.getElementById("victory-completed-levels"),
+        finalScoreValue: document.getElementById("victory-final-score"),
+        resultsPanel: document.getElementById("victory-results-panel"),
+        resultsList: document.getElementById("victory-results-list"),
+        playAgainButton: document.getElementById("btn-victory-play-again"),
+        resultsButton: document.getElementById("btn-victory-results"),
+        menuButton: document.getElementById("btn-victory-menu")
+      },
+      onLevelComplete: (levelNumber, stats) => {
+        if (menuManager) menuManager.handleLevelComplete(levelNumber, stats);
       },
       onHazardHit: () => {
         if (menuManager) menuManager.handleHazardHit();
@@ -106,6 +121,14 @@
       onGearEngage: () => {
         audioManager.unlockAndStartMusic();
         audioManager.playGearEngage();
+      },
+      onStageComplete: () => {
+        audioManager.unlockAndStartMusic();
+        audioManager.playStageComplete();
+      },
+      onCoreUnstable: () => {
+        audioManager.unlockAndStartMusic();
+        audioManager.playCoreUnstable();
       },
       onSoundToggle: () => {
         if (menuManager) menuManager.toggleSound();
@@ -140,6 +163,7 @@
         sfxSlider: document.getElementById("slider-sfx-volume"),
         sfxValue: document.getElementById("value-sfx-volume"),
         btnFullscreen: document.getElementById("btn-fullscreen"),
+        victoryBadge: document.getElementById("menu-victory-badge"),
         btnGameMenu: document.getElementById("btn-game-menu"),
         btnOverlayMenu: document.getElementById("btn-overlay-menu")
       },

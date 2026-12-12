@@ -8,7 +8,12 @@ window.G1350 = window.G1350 || {};
    * interconnected gear trains, and completion checks for a single playable sector.
    */
   class Level {
-    constructor(config, { onReceiverActivate = null, onGearEngage = null } = {}) {
+    constructor(config, {
+      onReceiverActivate = null,
+      onGearEngage = null,
+      onStageComplete = null,
+      onCoreUnstable = null
+    } = {}) {
       this.config = config;
       this.id = config.id;
       this.name = config.name;
@@ -22,6 +27,8 @@ window.G1350 = window.G1350 || {};
       this.sourceNodes = (config.sourceNodes || []).map((n) => ({ ...n }));
       this.exit = { ...config.exit };
       this.onReceiverActivate = onReceiverActivate;
+      this.onStageComplete = onStageComplete;
+      this.onCoreUnstable = onCoreUnstable;
       this.selectedMirrorIndex = -1;
 
       this.player = new Player(config.playerSpawn);
@@ -48,6 +55,10 @@ window.G1350 = window.G1350 || {};
       this.exitUnlocked = false;
       this.forgeActivated = false;
       this.winTriggered = false;
+      this.isCoreUnstable = false;
+      this.isFinalCoreActivating = false;
+      this.coreShockwaveRadius = 0;
+      this.victorySparks = [];
       this.completionTimer = 0;
       this.collisionRecoveryTimer = 0;
       this.collisionCount = 0;
@@ -126,6 +137,10 @@ window.G1350 = window.G1350 || {};
       this.exitUnlocked = false;
       this.forgeActivated = false;
       this.winTriggered = false;
+      this.isCoreUnstable = false;
+      this.isFinalCoreActivating = false;
+      this.coreShockwaveRadius = 0;
+      this.victorySparks = [];
       this.completionTimer = 0;
       this.collisionRecoveryTimer = 0;
       this.collisionCount = 0;
@@ -328,7 +343,20 @@ window.G1350 = window.G1350 || {};
         m.update(dt, m.isSelected ? mirrorSpin : 0, hitMirrorsSet.has(m));
       }
 
-      const allRingsAlignedNow = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
+      let allRingsAlignedNow = this.puzzleRings.length === 0 || this.puzzleRings.every((r) => r.isAligned);
+      if (this.stages.length > 0 && this.puzzleRings.length > 0) {
+        const activeRingIds = new Set();
+        const limit = Math.min(this.currentStageIndex, this.stages.length - 1);
+        for (let s = 0; s <= limit; s += 1) {
+          const rIds = this.stages[s].requiredRingIds || [];
+          for (let j = 0; j < rIds.length; j += 1) activeRingIds.add(rIds[j]);
+        }
+        if (activeRingIds.size > 0) {
+          allRingsAlignedNow = this.puzzleRings
+            .filter((r) => activeRingIds.has(r.id))
+            .every((r) => r.isAligned);
+        }
+      }
 
       let activeReceiversCount = 0;
       const receiverByGearId = new Map();
@@ -484,11 +512,23 @@ window.G1350 = window.G1350 || {};
         }
       }
 
-      // Propagate mechanical rotation & momentum transfer across connected gears and rings
-      this.gearSystem.update(dt, {
-        theodolites: this.theodolites,
-        mirrors: this.mirrors
-      });
+      // Propagate mechanical rotation or gradually decelerate gears during Final Core Activation
+      if (this.isFinalCoreActivating) {
+        const brake = Math.max(0, 1 - dt * 1.55);
+        for (let i = 0; i < this.gears.length; i += 1) {
+          const g = this.gears[i];
+          g.targetAngularVelocity = 0;
+          g.angularVelocity *= brake;
+          if (Math.abs(g.angularVelocity) < 0.02) g.angularVelocity = 0;
+          g.spinAngle += g.angularVelocity * dt;
+        }
+        this.gearSystem.updateSparks(dt);
+      } else {
+        this.gearSystem.update(dt, {
+          theodolites: this.theodolites,
+          mirrors: this.mirrors
+        });
+      }
 
       this.updateStageProgression();
 
@@ -511,8 +551,15 @@ window.G1350 = window.G1350 || {};
       this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned && allSequenceComplete && allStagesComplete;
       this.exitUnlocked = this.forgeActivated;
 
-      if (this.forgeActivated && this.config.winOnForgeActivated) {
+      if (this.forgeActivated && this.config.winOnForgeActivated && !this.winTriggered) {
         this.winTriggered = true;
+        if (this.config.finalVictoryOnComplete) {
+          this.isCoreUnstable = false;
+          this.isFinalCoreActivating = true;
+          this.coreShockwaveRadius = 36;
+          this.spawnVictorySparks(480, 270, 48);
+          this.setFeedback("THE EMBER CORE IS RESTORED! Stabilizing chamber clockwork...", "success", 3.5);
+        }
       }
 
       if (this.winTriggered && this.config.winOnForgeActivated) {
@@ -520,6 +567,12 @@ window.G1350 = window.G1350 || {};
         this.exitUnlocked = true;
         const delay = typeof this.config.completionDelay === "number" ? this.config.completionDelay : 0.85;
         this.completionTimer += dt;
+        if (this.isFinalCoreActivating) {
+          const p = Math.min(1, this.completionTimer / Math.max(0.1, delay));
+          this.coreShockwaveRadius = 36 + p * 740;
+          if (Math.random() < 0.75) this.spawnVictorySparks(480, 270, 3);
+          this.updateVictorySparks(dt);
+        }
         if (this.completionTimer >= delay) {
           this.status = "complete";
         }
@@ -586,6 +639,29 @@ window.G1350 = window.G1350 || {};
 
       stage.completed = true;
       this.currentStageIndex += 1;
+
+      if (stage.onCompleteTriggerUnstableCore) {
+        this.isCoreUnstable = true;
+        const resetRecIds = Array.isArray(stage.unstableResetReceiverIds)
+          ? stage.unstableResetReceiverIds
+          : [];
+        for (let i = 0; i < this.receivers.length; i += 1) {
+          const rec = this.receivers[i];
+          if (resetRecIds.includes(rec.id)) {
+            rec.charge = 0;
+            rec.isLatched = false;
+            rec.isActive = false;
+            rec.isLit = false;
+            rec.state = "inactive";
+          }
+        }
+        if (typeof this.onCoreUnstable === "function") {
+          this.onCoreUnstable(stage);
+        }
+      } else if (typeof this.onStageComplete === "function") {
+        this.onStageComplete(stage, this.currentStageIndex);
+      }
+
       this.syncStageMetadata();
 
       for (let i = 0; i < this.emitters.length; i += 1) {
@@ -599,11 +675,49 @@ window.G1350 = window.G1350 || {};
         ns.Storage.saveLevelStageProgress(this.id, this.currentStageIndex, this.stages.length);
       }
 
-      if (this.currentStageIndex < this.stages.length) {
+      if (stage.onCompleteTriggerUnstableCore && this.currentStageIndex < this.stages.length) {
+        this.setFeedback(
+          `EMBER CORE UNSTABLE! Energy surging — ${this.stages[this.currentStageIndex].name}`,
+          "danger",
+          3.8
+        );
+      } else if (this.currentStageIndex < this.stages.length) {
         const nextStage = this.stages[this.currentStageIndex];
         this.setFeedback(`${stage.name} Complete! Unlocked: ${nextStage.name}`, "success", 3.2);
       } else {
         this.setFeedback(`All ${this.stages.length} trials complete! Forge synchronized.`, "success", 3.2);
+      }
+    }
+
+    spawnVictorySparks(cx, cy, count) {
+      for (let i = 0; i < count; i += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 70 + Math.random() * 210;
+        this.victorySparks.push({
+          x: cx + (Math.random() - 0.5) * 20,
+          y: cy + (Math.random() - 0.5) * 20,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0,
+          maxLife: 0.7 + Math.random() * 0.9,
+          size: 1.8 + Math.random() * 2.8,
+          color: Math.random() > 0.4 ? "#fff1b8" : Math.random() > 0.3 ? "#ffb347" : "#ff6a2b"
+        });
+      }
+    }
+
+    updateVictorySparks(dt) {
+      for (let i = this.victorySparks.length - 1; i >= 0; i -= 1) {
+        const s = this.victorySparks[i];
+        s.life += dt;
+        if (s.life >= s.maxLife) {
+          this.victorySparks.splice(i, 1);
+          continue;
+        }
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vx *= Math.max(0, 1 - dt * 1.6);
+        s.vy *= Math.max(0, 1 - dt * 1.6);
       }
     }
 
@@ -1113,9 +1227,98 @@ window.G1350 = window.G1350 || {};
         this.environment.renderForeground(ctx);
       }
 
+      if (this.isCoreUnstable) {
+        this.renderUnstableCoreOverlay(ctx);
+      }
+
       if (this.forgeActivated) {
         this.renderSuccessEffect(ctx);
       }
+
+      if (this.isFinalCoreActivating) {
+        this.renderFinalCoreActivation(ctx);
+      }
+    }
+
+    renderUnstableCoreOverlay(ctx) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsedTime * 11);
+      ctx.save();
+
+      // Crimson-amber warning halo pulsing around unstable central core
+      const r = 68 + pulse * 26;
+      const grad = ctx.createRadialGradient(480, 270, 24, 480, 270, r);
+      grad.addColorStop(0, `rgba(255, 86, 48, ${0.38 * pulse})`);
+      grad.addColorStop(0.6, `rgba(255, 168, 48, ${0.22 * pulse})`);
+      grad.addColorStop(1, "rgba(255, 60, 30, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(480, 270, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 92, 62, ${0.55 + 0.35 * pulse})`;
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(480, 270, 56 + pulse * 8, this.elapsedTime * 2, this.elapsedTime * 2 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = "700 10px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ff9d7a";
+      ctx.fillText("CORE UNSTABLE — STABILIZE FLOW", 480, 206);
+
+      ctx.restore();
+    }
+
+    renderFinalCoreActivation(ctx) {
+      const delay = typeof this.config.completionDelay === "number" ? this.config.completionDelay : 2.8;
+      const p = Math.min(1, this.completionTimer / Math.max(0.1, delay));
+      ctx.save();
+
+      // Room-wide furnace brightening warm radiance
+      const screenGlow = Math.sin(p * Math.PI * 0.85) * 0.34;
+      ctx.fillStyle = `rgba(255, 198, 96, ${screenGlow})`;
+      ctx.fillRect(0, 0, this.bounds.width, this.bounds.height);
+
+      // Spreading bright energy shockwave across the chamber
+      const waveAlpha = Math.max(0, (1 - p * 0.72) * 0.85);
+      ctx.strokeStyle = `rgba(255, 232, 160, ${waveAlpha})`;
+      ctx.lineWidth = 6 * (1 - p * 0.65);
+      ctx.beginPath();
+      ctx.arc(480, 270, this.coreShockwaveRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 134, 42, ${waveAlpha * 0.8})`;
+      ctx.lineWidth = 10 * (1 - p * 0.6);
+      ctx.beginPath();
+      ctx.arc(480, 270, Math.max(12, this.coreShockwaveRadius * 0.68), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Core restoration center bloom
+      const bloomR = 90 + p * 120;
+      const bloom = ctx.createRadialGradient(480, 270, 8, 480, 270, bloomR);
+      bloom.addColorStop(0, "rgba(255, 250, 224, 0.72)");
+      bloom.addColorStop(0.45, "rgba(255, 178, 66, 0.42)");
+      bloom.addColorStop(1, "rgba(255, 106, 43, 0)");
+      ctx.fillStyle = bloom;
+      ctx.beginPath();
+      ctx.arc(480, 270, bloomR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golden celebratory sparks radiating across chamber
+      for (let i = 0; i < this.victorySparks.length; i += 1) {
+        const s = this.victorySparks[i];
+        const alpha = 1 - s.life / s.maxLife;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
     }
 
     renderSuccessEffect(ctx) {

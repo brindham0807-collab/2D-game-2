@@ -186,6 +186,77 @@ window.G1350 = window.G1350 || {};
       osc.start(now);
       osc.stop(now + 0.15);
     }
+
+    playStageComplete() {
+      if (!this.settings.soundEnabled || this.settings.sfxVolume <= 0) return;
+      if (!this.ensureContext()) return;
+
+      const now = this.ctx.currentTime;
+      const notes = [392.0, 493.88, 587.33, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + idx * 0.055;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.4);
+      });
+    }
+
+    playCoreUnstable() {
+      if (!this.settings.soundEnabled || this.settings.sfxVolume <= 0) return;
+      if (!this.ensureContext()) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.55);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.6);
+    }
+
+    playVictoryFanfare() {
+      if (!this.settings.soundEnabled || (this.settings.sfxVolume <= 0 && this.settings.musicVolume <= 0)) return;
+      if (!this.ensureContext()) return;
+
+      const now = this.ctx.currentTime;
+      // Triumphant brass-like harmonic fanfare progression
+      const fanfare = [
+        { freq: 261.63, delay: 0.0, dur: 0.35, type: "triangle" },
+        { freq: 329.63, delay: 0.14, dur: 0.35, type: "triangle" },
+        { freq: 392.0, delay: 0.28, dur: 0.45, type: "triangle" },
+        { freq: 523.25, delay: 0.44, dur: 1.15, type: "sine" },
+        { freq: 659.25, delay: 0.56, dur: 1.05, type: "sine" },
+        { freq: 783.99, delay: 0.68, dur: 1.1, type: "sine" },
+        { freq: 1046.5, delay: 0.82, dur: 1.35, type: "triangle" }
+      ];
+      fanfare.forEach((n) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + n.delay;
+        osc.type = n.type;
+        osc.frequency.setValueAtTime(n.freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.15, t + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + n.dur);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + n.dur + 0.02);
+      });
+    }
   }
 
   ns.AudioManager = AudioManager;

@@ -21,6 +21,7 @@
         <p class="menu-subtitle">SUBTERRANEAN BRASS &amp; OPTICAL FORGE</p>
         <h1 class="game-title">G1350: Ember Theodolite</h1>
         <p class="menu-tagline">Align the ember beam. Awaken the clockwork gears. Escape the furnace depths.</p>
+        <p id="menu-victory-badge" class="menu-victory-badge hidden">THE EMBER CORE HAS BEEN RESTORED &bull; ALL 5 SECTORS CALIBRATED</p>
 
         <nav class="menu-nav" aria-label="Primary menu actions">
           <button id="btn-play-game" class="menu-btn menu-btn-primary" type="button">
@@ -332,6 +333,40 @@
               <button id="btn-overlay-continue" class="btn btn-ember" type="button">Continue</button>
               <button id="btn-overlay-action" class="btn btn-brass" type="button">Replay Level</button>
               <button id="btn-overlay-menu" class="btn btn-slate" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="victory-overlay" class="status-overlay victory-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+          <div class="overlay-card victory-card">
+            <div class="victory-crest" aria-hidden="true">&#9881;</div>
+            <p id="victory-kicker" class="victory-kicker">VICTORY!</p>
+            <h2 id="victory-title" class="victory-title">THE EMBER CORE HAS BEEN RESTORED</h2>
+            <p id="victory-subtitle" class="victory-subtitle">YOU HAVE COMPLETED G1350: EMBER THEODOLITE</p>
+            <p id="victory-message" class="overlay-message">
+              All five underground forge sectors, clockwork gear rings, rotating gates, and ember conduits are permanently stabilized.
+            </p>
+            <div class="victory-stats-grid">
+              <div class="completion-stat">
+                <span class="completion-stat-label">Total Completion Time</span>
+                <span id="victory-total-time" class="completion-stat-value">00:00</span>
+              </div>
+              <div class="completion-stat">
+                <span class="completion-stat-label">Completed Levels</span>
+                <span id="victory-completed-levels" class="completion-stat-value">5 / 5</span>
+              </div>
+              <div class="completion-stat">
+                <span class="completion-stat-label">Final Score</span>
+                <span id="victory-final-score" class="completion-stat-value">0</span>
+              </div>
+            </div>
+            <div id="victory-results-panel" class="victory-results-panel hidden" aria-label="Level Results Breakdown">
+              <div id="victory-results-list" class="victory-results-list"></div>
+            </div>
+            <div class="overlay-actions overlay-actions-wrap">
+              <button id="btn-victory-play-again" class="btn btn-ember" type="button">Play Again</button>
+              <button id="btn-victory-results" class="btn btn-brass" type="button">View Level Results</button>
+              <button id="btn-victory-menu" class="btn btn-slate" type="button">Main Menu</button>
             </div>
           </div>
         </div>
