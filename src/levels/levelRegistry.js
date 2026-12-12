@@ -37,10 +37,10 @@ window.G1350 = window.G1350 || {};
     },
     {
       id: 5,
-      title: "Heart of G1350",
-      description: "Calibrate the master array beneath the deep furnace to unseal the citadel core.",
-      objective: "Synchronize all laser emitters, gear trains, and puzzle rings in the master core.",
-      hint: "Align every emitter to its target receiver so interconnected gear ratios lock the master puzzle rings into place."
+      title: "The Ember Core",
+      description: "Master every clockwork gear train, rotating gate, optical mirror, and charcoal hazard to awaken the central Ember Core.",
+      objective: "Complete all four Ember Core stages: Awaken the Gears, Align the Mirrors, Survive the Embers, and Awaken the Ember Core.",
+      hint: "Fire the dual-emitter Central Theodolite at 180° & 090° to synchronize all 3 Gear Rings (and turn M3), align M1 & M2 (~111°), set M4 (~045°) to charge both Condensers at ~221°, then converge M5 (~118°) & M6 (~062°) with both Wing Lances onto The Ember Core!"
     }
   ];
 

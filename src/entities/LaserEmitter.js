@@ -20,6 +20,7 @@ window.G1350 = window.G1350 || {};
       maxDistance = 2000,
       color = "#ff6a2b",
       activatedByGearId = null,
+      activatedAtStageIndex = null,
       drivenByGearId = null,
       gearRatio = 0.25,
       minAngleDeg = null,
@@ -41,6 +42,7 @@ window.G1350 = window.G1350 || {};
       this.activationPulse = 0;
 
       this.activatedByGearId = activatedByGearId;
+      this.activatedAtStageIndex = activatedAtStageIndex;
       this.drivenByGearId = drivenByGearId;
       this.gearRatio = gearRatio;
       this.hasLimits = minAngleDeg !== null && maxAngleDeg !== null && maxAngleDeg > minAngleDeg;
@@ -63,7 +65,10 @@ window.G1350 = window.G1350 || {};
       this.laser.clear();
     }
 
-    updateFromGear(dt, { activateGear = null, driveGear = null } = {}) {
+    updateFromGear(dt, { activateGear = null, driveGear = null, currentStageIndex = 0 } = {}) {
+      if (this.activatedAtStageIndex !== null && currentStageIndex >= this.activatedAtStageIndex && !this.isActivated) {
+        this.setActivated(true);
+      }
       if (this.activatedByGearId && activateGear && activateGear.isEnergized && !this.isActivated) {
         this.setActivated(true);
       }

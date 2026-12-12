@@ -130,6 +130,7 @@ window.G1350 = window.G1350 || {};
         // 4. Check energy receiver nodes (using hitRadius for fair alignment tolerance)
         for (let i = 0; i < receivers.length; i += 1) {
           const receiver = receivers[i];
+          if (receiver.minBounceCount > 0 && bounce < receiver.minBounceCount) continue;
           const hitR = receiver.hitRadius || receiver.radius;
           const hit = Geometry.rayCircleIntersection(ox, oy, dx, dy, receiver.x, receiver.y, hitR);
           if (hit && (!bestHit || hit.t < bestHit.t)) {

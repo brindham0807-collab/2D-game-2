@@ -23,7 +23,8 @@ window.G1350 = window.G1350 || {};
       interactRadius = 64,
       rotationSpeedDeg = 90,
       activated = false,
-      locked = false
+      locked = false,
+      extraEmitters = []
     }) {
       this.id = id;
       this.name = name;
@@ -72,6 +73,23 @@ window.G1350 = window.G1350 || {};
         color: "#ff6a2b"
       });
       this.laser = this.emitter.laser;
+      this.extraEmitters = (Array.isArray(extraEmitters) ? extraEmitters : []).map((cfg, idx) => {
+        const offsetRad = Geometry.degToRad(cfg.angleOffsetDeg || 180);
+        return {
+          offsetRad,
+          aimBeam: new Laser({ maxBounces: 6, color: cfg.aimColor || "#ff9f43" }),
+          emitter: new LaserEmitter({
+            id: `${id}-extra-${idx + 1}`,
+            x,
+            y,
+            angle: this.angle + offsetRad,
+            activated,
+            standalone: false,
+            maxBounces: 6,
+            color: cfg.color || "#ff6a2b"
+          })
+        };
+      });
     }
 
     reset() {
@@ -79,6 +97,10 @@ window.G1350 = window.G1350 || {};
       this.targetAngle = this.initialAngle;
       this.angularVelocity = 0;
       this.emitter.reset();
+      for (let i = 0; i < this.extraEmitters.length; i += 1) {
+        this.extraEmitters[i].emitter.reset();
+        this.extraEmitters[i].aimBeam.clear();
+      }
       this.isActivated = this.emitter.isActivated;
       this.isAligned = false;
       this.isBlocked = false;
@@ -90,6 +112,9 @@ window.G1350 = window.G1350 || {};
     toggleActivated() {
       if (this.locked) return this.isActivated;
       this.isActivated = this.emitter.toggleActivated();
+      for (let i = 0; i < this.extraEmitters.length; i += 1) {
+        this.extraEmitters[i].emitter.setActivated(this.isActivated);
+      }
       this.activationPulse = 1;
       return this.isActivated;
     }
@@ -119,6 +144,15 @@ window.G1350 = window.G1350 || {};
         this.y + Math.sin(this.angle) * muzzleOffset,
         this.angle
       );
+      for (let i = 0; i < this.extraEmitters.length; i += 1) {
+        const ex = this.extraEmitters[i];
+        const a = this.angle + ex.offsetRad;
+        ex.emitter.setPose(
+          this.x + Math.cos(a) * muzzleOffset,
+          this.y + Math.sin(a) * muzzleOffset,
+          a
+        );
+      }
     }
 
     getBearingDegrees() {
@@ -185,11 +219,26 @@ window.G1350 = window.G1350 || {};
       this.emitter.setPose(ox, oy, this.angle);
       this.emitter.update(dt, traceContext);
 
+      let extraAimHit = false;
+      let extraActiveHit = false;
+      for (let i = 0; i < this.extraEmitters.length; i += 1) {
+        const ex = this.extraEmitters[i];
+        const ea = this.angle + ex.offsetRad;
+        const eox = this.x + Math.cos(ea) * muzzleOffset;
+        const eoy = this.y + Math.sin(ea) * muzzleOffset;
+        ex.aimBeam.trace(eox, eoy, ea, traceContext);
+        ex.emitter.setPose(eox, eoy, ea);
+        ex.emitter.setActivated(this.isActivated);
+        ex.emitter.update(dt, traceContext);
+        if (ex.aimBeam.hitReceivers.size > 0 || ex.aimBeam.hitGears.size > 0) extraAimHit = true;
+        if (ex.emitter.laser.hitReceivers.size > 0 || ex.emitter.laser.hitGears.size > 0) extraActiveHit = true;
+      }
+
       // Alignment requires an unobstructed traced ray hitting a receiver or optical gear
-      const hitsTarget = this.aimBeam.hitReceivers.size > 0 || this.aimBeam.hitGears.size > 0;
+      const hitsTarget = this.aimBeam.hitReceivers.size > 0 || this.aimBeam.hitGears.size > 0 || extraAimHit;
       this.isAligned = hitsTarget;
 
-      const activeHitsTarget = this.laser.hitReceivers.size > 0 || this.laser.hitGears.size > 0;
+      const activeHitsTarget = this.laser.hitReceivers.size > 0 || this.laser.hitGears.size > 0 || extraActiveHit;
       const tp = this.laser.terminalPoint;
       const termKind = tp ? tp.kind : null;
       const bounds = traceContext && traceContext.bounds ? traceContext.bounds : { width: 960, height: 540 };
@@ -204,12 +253,16 @@ window.G1350 = window.G1350 || {};
     }
 
     renderLaser(ctx, elapsedTime) {
-      this.renderAimingLine(ctx, elapsedTime);
+      this.renderAimingLine(ctx, elapsedTime, this.aimBeam);
       this.emitter.renderBeam(ctx, elapsedTime);
+      for (let i = 0; i < this.extraEmitters.length; i += 1) {
+        this.renderAimingLine(ctx, elapsedTime, this.extraEmitters[i].aimBeam);
+        this.extraEmitters[i].emitter.renderBeam(ctx, elapsedTime);
+      }
     }
 
-    renderAimingLine(ctx, elapsedTime) {
-      const segments = this.aimBeam.segments;
+    renderAimingLine(ctx, elapsedTime, beam = this.aimBeam) {
+      const segments = beam.segments;
       if (!segments || segments.length === 0) return;
 
       ctx.save();
@@ -233,7 +286,7 @@ window.G1350 = window.G1350 || {};
       ctx.setLineDash([]);
 
       // Aiming reticle indicator at terminal hit point
-      const tip = this.aimBeam.terminalPoint;
+      const tip = beam.terminalPoint;
       if (tip) {
         const reticleR = this.isAligned ? 11 + Math.sin(elapsedTime * 8) * 1.5 : 8;
         ctx.translate(tip.x, tip.y);
@@ -380,6 +433,18 @@ window.G1350 = window.G1350 || {};
           ? `rgba(255, 120, 44, ${lensPulse})`
           : "#ffcb77";
       ctx.fillRect(this.radius + 2, -4.5, 6, 9);
+
+      // Render secondary connected emitter nozzles on multi-beam central theodolites
+      for (let i = 0; i < this.extraEmitters.length; i += 1) {
+        const offsetRad = this.extraEmitters[i].offsetRad;
+        ctx.save();
+        ctx.rotate(offsetRad);
+        ctx.fillStyle = "#9c6a32";
+        ctx.fillRect(6, -5, this.radius - 2, 10);
+        ctx.fillStyle = this.isActivated ? "#ff9843" : "#ffcb77";
+        ctx.fillRect(this.radius + 2, -4, 6, 8);
+        ctx.restore();
+      }
 
       // Center vernier cap
       ctx.fillStyle = "#f3ead8";

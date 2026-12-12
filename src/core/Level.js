@@ -293,6 +293,15 @@ window.G1350 = window.G1350 || {};
         theo.laser.hitGears.forEach((gear) => litGears.add(gear));
         theo.laser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
         theo.laser.hitMirrors.forEach((hm) => hitMirrorsSet.add(hm.mirror));
+        for (let j = 0; j < theo.extraEmitters.length; j += 1) {
+          const exLaser = theo.extraEmitters[j].emitter.laser;
+          exLaser.hitReceivers.forEach((rec) => {
+            receiverHitCounts.set(rec, (receiverHitCounts.get(rec) || 0) + 1);
+          });
+          exLaser.hitGears.forEach((gear) => litGears.add(gear));
+          exLaser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
+          exLaser.hitMirrors.forEach((hm) => hitMirrorsSet.add(hm.mirror));
+        }
       }
 
       for (let i = 0; i < this.emitters.length; i += 1) {
@@ -300,7 +309,7 @@ window.G1350 = window.G1350 || {};
         const activateGear = emitter.activatedByGearId ? this.gearSystem.gearById.get(emitter.activatedByGearId) : null;
         const driveGear = emitter.drivenByGearId ? this.gearSystem.gearById.get(emitter.drivenByGearId) : null;
         if (typeof emitter.updateFromGear === "function") {
-          emitter.updateFromGear(dt, { activateGear, driveGear });
+          emitter.updateFromGear(dt, { activateGear, driveGear, currentStageIndex: this.currentStageIndex });
         }
         emitter.update(dt, traceContext);
         emitter.laser.hitReceivers.forEach((rec) => {
@@ -537,6 +546,11 @@ window.G1350 = window.G1350 || {};
       if (this.stages.length === 0 || this.currentStageIndex >= this.stages.length) return;
 
       const stage = this.stages[this.currentStageIndex];
+
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        this.mirrors[i].isStageTargetAligned = false;
+      }
+
       const recOk = (stage.requiredReceiverIds || []).every((id) => {
         const r = this.receivers.find((x) => x.id === id);
         return Boolean(r && r.isActive);
@@ -553,12 +567,33 @@ window.G1350 = window.G1350 || {};
         const em = this.emitters.find((x) => x.id === id);
         return Boolean(em && em.isActivated && (em.lockAtTargetRad === null || em.isLockedAtTarget));
       });
+      const mirrorOk = (stage.requiredMirrorTargets || []).every((target) => {
+        const m = this.mirrors.find((x) => x.id === target.id);
+        if (!m) return false;
+        const targetRad = Geometry.degToRad(target.targetAngleDeg);
+        const tolRad = Geometry.degToRad(target.toleranceDeg || 8);
+        const diff = Math.abs(Geometry.shortestAngleDiff(m.angle * 2, targetRad * 2)) * 0.5;
+        const aligned = diff <= tolRad;
+        m.isStageTargetAligned = aligned;
+        return aligned;
+      });
 
-      if (!recOk || !gearOk || !ringOk || !emitterOk) return;
+      if (!recOk || !gearOk || !ringOk || !emitterOk || !mirrorOk) return;
+
+      for (let i = 0; i < this.mirrors.length; i += 1) {
+        this.mirrors[i].isStageTargetAligned = false;
+      }
 
       stage.completed = true;
       this.currentStageIndex += 1;
       this.syncStageMetadata();
+
+      for (let i = 0; i < this.emitters.length; i += 1) {
+        const em = this.emitters[i];
+        if (em.activatedAtStageIndex !== null && this.currentStageIndex >= em.activatedAtStageIndex && !em.isActivated) {
+          em.setActivated(true);
+        }
+      }
 
       if (ns.Storage && typeof ns.Storage.saveLevelStageProgress === "function") {
         ns.Storage.saveLevelStageProgress(this.id, this.currentStageIndex, this.stages.length);
@@ -598,6 +633,10 @@ window.G1350 = window.G1350 || {};
         const theo = this.theodolites[i];
         if (theo.isActivated) activeBeams.push(theo.laser);
         else activeBeams.push(theo.aimBeam);
+        for (let j = 0; j < theo.extraEmitters.length; j += 1) {
+          const ex = theo.extraEmitters[j];
+          activeBeams.push(theo.isActivated ? ex.emitter.laser : ex.aimBeam);
+        }
       }
       for (let i = 0; i < this.emitters.length; i += 1) {
         if (this.emitters[i].isActivated) activeBeams.push(this.emitters[i].laser);
@@ -762,6 +801,7 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < this.mirrors.length; i += 1) {
         const m = this.mirrors[i];
+        if (m.gearControlled) continue;
         if (Geometry.distance(worldX, worldY, m.x, m.y) <= m.length * 0.55 + 16) {
           this.selectedMirrorIndex = i;
           m.isSelected = true;
@@ -782,10 +822,17 @@ window.G1350 = window.G1350 || {};
     }
 
     cycleControlTarget() {
-      if (this.mirrors.length === 0) return "SCOPE";
-      this.selectedMirrorIndex += 1;
-      if (this.selectedMirrorIndex >= this.mirrors.length) {
-        this.selectedMirrorIndex = -1;
+      const hasInteractiveMirrors = this.mirrors.some((m) => !m.gearControlled);
+      if (!hasInteractiveMirrors) return "SCOPE";
+      for (let step = 0; step <= this.mirrors.length; step += 1) {
+        this.selectedMirrorIndex += 1;
+        if (this.selectedMirrorIndex >= this.mirrors.length) {
+          this.selectedMirrorIndex = -1;
+          break;
+        }
+        if (!this.mirrors[this.selectedMirrorIndex].gearControlled) {
+          break;
+        }
       }
       for (let i = 0; i < this.mirrors.length; i += 1) {
         this.mirrors[i].isSelected = i === this.selectedMirrorIndex;
@@ -1091,6 +1138,11 @@ window.G1350 = window.G1350 || {};
 
       // Glowing orange energy surge along the active laser paths
       const surgeBeams = this.theodolites.concat(this.emitters);
+      for (let i = 0; i < this.theodolites.length; i += 1) {
+        for (let j = 0; j < this.theodolites[i].extraEmitters.length; j += 1) {
+          surgeBeams.push(this.theodolites[i].extraEmitters[j].emitter);
+        }
+      }
       for (let i = 0; i < surgeBeams.length; i += 1) {
         const segs = surgeBeams[i].laser.segments;
         if (!segs || segs.length === 0) continue;

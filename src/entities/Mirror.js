@@ -19,6 +19,7 @@ window.G1350 = window.G1350 || {};
       maxAngleDeg = null,
       rotationSpeedDeg = 60,
       attachedPlatformId = null,
+      gearControlled = false,
       locked = false
     }) {
       this.id = id;
@@ -34,7 +35,9 @@ window.G1350 = window.G1350 || {};
       this.maxAngle = this.hasLimits ? Geometry.degToRad(maxAngleDeg) : null;
       this.rotationSpeed = Geometry.degToRad(rotationSpeedDeg);
       this.attachedPlatformId = attachedPlatformId;
+      this.gearControlled = Boolean(gearControlled);
       this.locked = Boolean(locked);
+      this.isStageTargetAligned = false;
 
       this.angle = this.initialAngle;
       this.targetAngle = this.initialAngle;
@@ -56,6 +59,7 @@ window.G1350 = window.G1350 || {};
       this.targetAngle = this.initialAngle;
       this.isSelected = false;
       this.isHit = false;
+      this.isStageTargetAligned = false;
       this.hitPulse = 0;
       this.syncEndpoints();
     }
@@ -217,16 +221,24 @@ window.G1350 = window.G1350 || {};
       ctx.fill();
 
       // Angle & label tag
-      const tag = `${this.label} ${this.getBearingDegrees()}°`;
+      const tag = this.isStageTargetAligned
+        ? `${this.label} OK`
+        : this.gearControlled
+          ? `${this.label} (GEAR)`
+          : `${this.label} ${this.getBearingDegrees()}°`;
       ctx.font = "700 9.5px 'Segoe UI', sans-serif";
       const tw = ctx.measureText(tag).width + 10;
       const ty = this.length * 0.5 + 8;
       ctx.fillStyle = "rgba(14, 16, 21, 0.86)";
-      ctx.strokeStyle = this.isSelected ? "#ffd27d" : "rgba(168, 116, 56, 0.65)";
+      ctx.strokeStyle = this.isStageTargetAligned
+        ? "#7dffb3"
+        : this.isSelected
+          ? "#ffd27d"
+          : "rgba(168, 116, 56, 0.65)";
       ctx.lineWidth = 1;
       ctx.fillRect(-tw / 2, ty, tw, 15);
       ctx.strokeRect(-tw / 2, ty, tw, 15);
-      ctx.fillStyle = this.isSelected ? "#ffd27d" : "#9de0ea";
+      ctx.fillStyle = this.isStageTargetAligned ? "#7dffb3" : this.isSelected ? "#ffd27d" : "#9de0ea";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(tag, 0, ty + 7.5);

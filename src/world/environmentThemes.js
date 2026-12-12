@@ -228,49 +228,67 @@ window.G1350 = window.G1350 || {};
 
     5: {
       id: 5,
-      title: "Grand Ember Core Chamber",
+      title: "The Ember Core",
+      emberCount: 72,
+      smokeCount: 28,
       palette: {
-        cavernTop: "#070609",
-        cavernBottom: "#261108",
-        floorBase: "#17151b",
-        floorAccent: "#252029",
-        stoneFill: "#2c2633",
-        stoneRim: "#6c5969",
-        bronzeTrim: "#e09f45",
-        chasmGlow: "rgba(255, 138, 42, 0.55)"
+        cavernTop: "#060509",
+        cavernBottom: "#2a1108",
+        floorBase: "#16141b",
+        floorAccent: "#241f2a",
+        stoneFill: "#2c2533",
+        stoneRim: "#756072",
+        bronzeTrim: "#e6a648",
+        chasmGlow: "rgba(255, 118, 36, 0.62)"
       },
       chasms: [
-        { x: 180, y: 58, width: 600, height: 424 }
+        { x: 196, y: 58, width: 568, height: 424, hasLava: true }
       ],
       walkways: [
-        { x: 170, y: 235, width: 180, height: 70, orientation: "horizontal" },
-        { x: 610, y: 235, width: 180, height: 70, orientation: "horizontal" },
-        { x: 445, y: 58, width: 70, height: 140, orientation: "vertical" },
-        { x: 445, y: 342, width: 70, height: 140, orientation: "vertical" }
+        { x: 186, y: 244, width: 224, height: 52, orientation: "horizontal" },
+        { x: 550, y: 244, width: 224, height: 52, orientation: "horizontal" },
+        { x: 454, y: 120, width: 52, height: 96, orientation: "vertical" },
+        { x: 454, y: 324, width: 52, height: 108, orientation: "vertical" }
       ],
       platforms: [
-        { x: 350, y: 170, width: 260, height: 200, label: "EMBER CORE" }
+        { x: 104, y: 122, width: 92, height: 184, label: "WEST GEARS" },
+        { x: 106, y: 318, width: 88, height: 162, label: "SW CONDENSER" },
+        { x: 764, y: 234, width: 96, height: 182, label: "EAST GEARS" },
+        { x: 766, y: 66, width: 92, height: 168, label: "NE CONDENSER" },
+        { x: 446, y: 344, width: 126, height: 74, label: "SOUTH DRIVE" },
+        { x: 244, y: 66, width: 72, height: 62, label: "NW MIRROR" },
+        { x: 644, y: 412, width: 72, height: 62, label: "SE MIRROR" },
+        { x: 358, y: 116, width: 244, height: 60, label: "CROWN MIRRORS" },
+        { x: 406, y: 196, width: 148, height: 148, label: "EMBER CORE DAIS" }
       ],
       furnaces: [
-        { x: 290, y: 58, width: 118, height: 42, orientation: "top" },
-        { x: 670, y: 58, width: 118, height: 42, orientation: "top" }
+        { x: 480, y: 270, width: 128, height: 128, orientation: "ember_core" },
+        { x: 120, y: 58, width: 96, height: 36, orientation: "top" },
+        { x: 840, y: 482, width: 96, height: 18, orientation: "top" }
       ],
       props: [
-        { type: "anvil", x: 110, y: 135 },
-        { type: "trough", x: 850, y: 135 }
+        { type: "bellows", x: 86, y: 215 },
+        { type: "anvil", x: 88, y: 428 },
+        { type: "trough", x: 874, y: 145 },
+        { type: "toolRack", x: 882, y: 342 }
       ],
       bgGears: [
-        { x: 480, y: 270, radius: 130, teeth: 20, speed: 0.14 },
-        { x: 260, y: 150, radius: 58, teeth: 12, speed: -0.26 },
-        { x: 700, y: 390, radius: 58, teeth: 12, speed: 0.26 }
+        { x: 480, y: 270, radius: 136, teeth: 22, speed: 0.14 },
+        { x: 295, y: 190, radius: 64, teeth: 14, speed: -0.26 },
+        { x: 665, y: 350, radius: 64, teeth: 14, speed: 0.26 },
+        { x: 330, y: 365, radius: 52, teeth: 12, speed: 0.22 },
+        { x: 630, y: 175, radius: 52, teeth: 12, speed: -0.22 }
       ],
       pipes: [
         { points: [[80, 18], [880, 18]] },
-        { points: [[80, 522], [880, 522]] }
+        { points: [[80, 522], [880, 522]] },
+        { points: [[18, 90], [18, 450]] },
+        { points: [[942, 90], [942, 450]] }
       ],
       chains: [
         { x: 220, y1: 0, y2: 75 },
-        { x: 480, y1: 0, y2: 75 },
+        { x: 390, y1: 0, y2: 75 },
+        { x: 570, y1: 0, y2: 75 },
         { x: 740, y1: 0, y2: 75 }
       ]
     }

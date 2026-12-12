@@ -43,9 +43,9 @@ window.G1350 = window.G1350 || {};
 
       if (furnaces.length > 0 && Math.random() < 0.68) {
         const f = furnaces[Math.floor(Math.random() * furnaces.length)];
-        if (f.orientation === "center") {
+        if (f.orientation === "center" || f.orientation === "ember_core") {
           const angle = Math.random() * Math.PI * 2;
-          const dist = Math.random() * (f.width * 0.36);
+          const dist = Math.random() * (f.width * 0.42);
           originX = f.x + Math.cos(angle) * dist;
           originY = f.y + Math.sin(angle) * dist;
         } else {
@@ -76,7 +76,7 @@ window.G1350 = window.G1350 || {};
       const f = furnaces.length > 0
         ? furnaces[Math.floor(Math.random() * furnaces.length)]
         : { x: 150, y: 72, width: 100 };
-      const isCenter = f.orientation === "center";
+      const isCenter = f.orientation === "center" || f.orientation === "ember_core";
       return {
         x: f.x + (Math.random() - 0.5) * (f.width * 0.45),
         y: isCenter ? f.y + (Math.random() - 0.5) * (f.height * 0.3) : f.y + 18,
@@ -340,6 +340,24 @@ window.G1350 = window.G1350 || {};
           )
         );
 
+        // Glowing animated lava rivers in ancient core chasms
+        if (c.hasLava) {
+          ctx.strokeStyle = `rgba(255, 118, 30, ${0.42 * glowPulse})`;
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          for (let lx = c.x + 24; lx < c.x + c.width; lx += 140) {
+            const wave = Math.sin(this.elapsed * 1.4 + lx * 0.02) * 28;
+            ctx.moveTo(lx + wave, c.y);
+            ctx.bezierCurveTo(lx - 40, c.y + c.height * 0.35, lx + 40, c.y + c.height * 0.65, lx - wave, c.y + c.height);
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(255, 224, 132, ${0.55 * glowPulse})`;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
         // Cliff edge inner shadow
         ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
         ctx.lineWidth = 8;
@@ -552,6 +570,10 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < furnaces.length; i += 1) {
         const f = furnaces[i];
+        if (f.orientation === "ember_core") {
+          this.renderEmberCoreShrine(ctx, f, flicker);
+          continue;
+        }
         if (f.orientation === "center") {
           this.renderCentralFurnace(ctx, f, flicker);
           continue;
@@ -630,6 +652,52 @@ window.G1350 = window.G1350 || {};
 
         ctx.restore();
       }
+    }
+
+    renderEmberCoreShrine(ctx, f, flicker) {
+      const outerR = Math.max(f.width, f.height) * 0.5;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+
+      // Colossal molten ember core aura illuminating the entire ancient forge
+      const auraR = outerR * 2.5;
+      const aura = ctx.createRadialGradient(0, 0, outerR * 0.2, 0, 0, auraR);
+      aura.addColorStop(0, `rgba(255, 200, 92, ${0.46 * flicker})`);
+      aura.addColorStop(0.42, `rgba(255, 96, 28, ${0.28 * flicker})`);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ancient magma conduits radiating across the 4 cardinal bridges
+      ctx.strokeStyle = `rgba(255, 138, 42, ${0.48 * flicker})`;
+      ctx.lineWidth = 4;
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 2) {
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+        ctx.lineTo(Math.cos(a) * (outerR + 58), Math.sin(a) * (outerR + 58));
+        ctx.stroke();
+      }
+
+      // Stepped obsidian & bronze ancient core dais
+      ctx.fillStyle = "#19151c";
+      ctx.strokeStyle = "#e09f45";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 198, 92, ${0.65 * flicker})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR - 8, this.elapsed * 0.35, this.elapsed * 0.35 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.restore();
     }
 
     renderCentralFurnace(ctx, f, flicker) {

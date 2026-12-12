@@ -563,7 +563,10 @@ window.G1350 = window.G1350 || {};
         const safeSeconds = Math.max(0, Math.floor(this.level.elapsedTime || 0));
         const timeStr = `${String(Math.floor(safeSeconds / 60)).padStart(2, "0")}:${String(safeSeconds % 60).padStart(2, "0")}`;
 
-        this.overlay.kicker.textContent = "LEVEL COMPLETED!";
+        const isFinalSector = this.currentLevelNumber === LevelRegistry.TOTAL_PLANNED_LEVELS;
+        this.overlay.kicker.textContent = isFinalSector
+          ? "FINAL SECTOR COMPLETE — EMBER CORE AWAKENED!"
+          : "LEVEL COMPLETED!";
         this.overlay.title.textContent = this.level.name;
         this.overlay.message.textContent = this.level.config.completionMessage
           ? this.level.config.completionMessage
@@ -580,6 +583,7 @@ window.G1350 = window.G1350 || {};
         }
         if (this.overlay.continueButton) {
           this.overlay.continueButton.classList.remove("hidden");
+          this.overlay.continueButton.textContent = isFinalSector ? "Sector Select" : "Continue";
         }
         this.overlay.actionButton.textContent = "Replay Level";
         this.overlay.root.classList.remove("hidden");
