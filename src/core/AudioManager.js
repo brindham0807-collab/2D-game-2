@@ -146,6 +146,28 @@ window.G1350 = window.G1350 || {};
       osc.start(now);
       osc.stop(now + 0.27);
     }
+
+    playReceiverActivate() {
+      if (!this.settings.soundEnabled || this.settings.sfxVolume <= 0) return;
+      if (!this.ensureContext()) return;
+
+      const now = this.ctx.currentTime;
+      const notes = [329.63, 440, 659.25];
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + idx * 0.045;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.38);
+      });
+    }
   }
 
   ns.AudioManager = AudioManager;

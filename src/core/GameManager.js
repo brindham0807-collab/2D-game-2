@@ -23,7 +23,7 @@ window.G1350 = window.G1350 || {};
    * HUD updates, level loading, and the requestAnimationFrame loop.
    */
   class GameManager {
-    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null, onMechanismActivate = null }) {
+    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null, onMechanismActivate = null, onReceiverActivate = null }) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.hud = hud;
@@ -31,6 +31,7 @@ window.G1350 = window.G1350 || {};
       this.onLevelComplete = onLevelComplete;
       this.onHazardHit = onHazardHit;
       this.onMechanismActivate = onMechanismActivate;
+      this.onReceiverActivate = onReceiverActivate;
 
       this.logicalWidth = 960;
       this.logicalHeight = 540;
@@ -97,7 +98,13 @@ window.G1350 = window.G1350 || {};
       this.currentLevelNumber = levelNumber;
       this.logicalWidth = config.bounds.width;
       this.logicalHeight = config.bounds.height;
-      this.level = new Level(config);
+      this.level = new Level(config, {
+        onReceiverActivate: (receiver) => {
+          if (typeof this.onReceiverActivate === "function") {
+            this.onReceiverActivate(receiver);
+          }
+        }
+      });
       this.overlayShownForStatus = null;
       this.hideOverlay();
       this.syncHud();
@@ -285,7 +292,8 @@ window.G1350 = window.G1350 || {};
       if (this.hud.scopeStateValue) {
         this.hud.scopeStateValue.textContent = scope.label;
         this.hud.scopeStateValue.classList.toggle("is-aligned", scope.aligned);
-        this.hud.scopeStateValue.classList.toggle("is-active", scope.activated && !scope.aligned);
+        this.hud.scopeStateValue.classList.toggle("is-misaligned", Boolean(scope.misaligned));
+        this.hud.scopeStateValue.classList.toggle("is-active", scope.activated && !scope.aligned && !scope.misaligned);
       }
     }
 

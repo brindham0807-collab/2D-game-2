@@ -37,15 +37,19 @@ window.G1350 = window.G1350 || {};
       this.spinAngle = 0;
     }
 
-    update(dt, isLit) {
+    update(dt, isLit, syncedCharge = null, syncedEnergized = null) {
       this.isLit = isLit;
-      if (isLit) {
-        this.charge = Geometry.clamp(this.charge + this.chargeRate * dt, 0, 1);
+      if (syncedCharge !== null) {
+        this.charge = syncedCharge;
+        this.isEnergized = syncedEnergized !== null ? syncedEnergized : this.charge >= 0.99;
       } else {
-        this.charge = Geometry.clamp(this.charge - this.decayRate * dt, 0, 1);
+        if (isLit) {
+          this.charge = Geometry.clamp(this.charge + this.chargeRate * dt, 0, 1);
+        } else {
+          this.charge = Geometry.clamp(this.charge - this.decayRate * dt, 0, 1);
+        }
+        this.isEnergized = this.charge >= 0.99;
       }
-
-      this.isEnergized = this.charge >= 0.99;
 
       const spinSpeed = this.isEnergized ? 2.4 : isLit ? 1.5 : 0.12;
       this.spinAngle += spinSpeed * dt;

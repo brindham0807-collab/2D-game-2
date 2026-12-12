@@ -4,28 +4,62 @@ window.G1350 = window.G1350 || {};
   const { Geometry } = ns;
 
   /**
-   * Traces and renders an ember optical beam emitted by a Theodolite,
-   * supporting reflections off mirrors and hits on gears, hazards, and walls.
+   * Traces and renders an ember optical beam emitted by a LaserEmitter / Theodolite,
+   * supporting reflections off mirrors, obstacle/wall blocking, target area checks,
+   * receiver activation detection, animated beam waves, and amber energy particles.
    */
   class Laser {
     constructor({ maxBounces = 6, maxDistance = 2000, color = "#ff6a2b" } = {}) {
       this.maxBounces = maxBounces;
       this.maxDistance = maxDistance;
       this.color = color;
+
       this.segments = [];
       this.hitGears = new Set();
+      this.hitReceivers = new Set();
+      this.hitTargetAreas = new Set();
+      this.hitMirrors = [];
+      this.terminalPoint = null;
+
+      this.beamParticles = [];
+      this.impactSparks = [];
+      this.particleSpawnTimer = 0;
+      this.impactSparkTimer = 0;
+    }
+
+    clearPath() {
+      this.segments = [];
+      this.hitGears.clear();
+      this.hitReceivers.clear();
+      this.hitTargetAreas.clear();
+      this.hitMirrors = [];
       this.terminalPoint = null;
     }
 
+    clear() {
+      this.clearPath();
+      this.beamParticles = [];
+      this.impactSparks = [];
+      this.particleSpawnTimer = 0;
+      this.impactSparkTimer = 0;
+    }
+
     /**
-     * Traces the beam path through the current level geometry.
+     * Traces the straight-line ray path (and reflections) through the level geometry.
      */
     trace(originX, originY, angle, context) {
-      const { walls, mirrors = [], gears = [], hazards = [], bounds } = context;
+      const {
+        walls = [],
+        obstacles = [],
+        mirrors = [],
+        receivers = [],
+        gears = [],
+        hazards = [],
+        targetAreas = [],
+        bounds
+      } = context;
 
-      this.segments = [];
-      this.hitGears.clear();
-      this.terminalPoint = null;
+      this.clearPath();
 
       let ox = originX;
       let oy = originY;
@@ -39,6 +73,15 @@ window.G1350 = window.G1350 || {};
         { x: bounds.width, y: 0, width: 20, height: bounds.height }
       ];
       const allWalls = walls.concat(boundWalls);
+
+      // Build set of gears already represented by a mounted EnergyReceiver so rays
+      // use the receiver's calibrated hitRadius tolerance cleanly.
+      const receiverLinkedGearIds = new Set();
+      for (let i = 0; i < receivers.length; i += 1) {
+        if (receivers[i].linkedGearId) {
+          receiverLinkedGearIds.add(receivers[i].linkedGearId);
+        }
+      }
 
       for (let bounce = 0; bounce <= this.maxBounces; bounce += 1) {
         let bestHit = null;
@@ -55,7 +98,21 @@ window.G1350 = window.G1350 || {};
           }
         }
 
-        // 2. Check reflective mirrors/prisms (scalable for later levels)
+        // 2. Check blocking obstacles (rectangular or circular)
+        for (let i = 0; i < obstacles.length; i += 1) {
+          const obs = obstacles[i];
+          if (obs.blocksBeam === false) continue;
+          const hit = typeof obs.radius === "number"
+            ? Geometry.rayCircleIntersection(ox, oy, dx, dy, obs.x, obs.y, obs.radius)
+            : Geometry.rayRectIntersection(ox, oy, dx, dy, obs);
+          if (hit && (!bestHit || hit.t < bestHit.t)) {
+            bestHit = hit;
+            hitKind = "obstacle";
+            hitTarget = obs;
+          }
+        }
+
+        // 3. Check reflective mirrors / prisms (prepared for Level 3+)
         for (let i = 0; i < mirrors.length; i += 1) {
           const m = mirrors[i];
           const hit = Geometry.raySegmentIntersection(ox, oy, dx, dy, m.x1, m.y1, m.x2, m.y2);
@@ -66,9 +123,22 @@ window.G1350 = window.G1350 || {};
           }
         }
 
-        // 3. Check optical gears
+        // 4. Check energy receiver nodes (using hitRadius for fair alignment tolerance)
+        for (let i = 0; i < receivers.length; i += 1) {
+          const receiver = receivers[i];
+          const hitR = receiver.hitRadius || receiver.radius;
+          const hit = Geometry.rayCircleIntersection(ox, oy, dx, dy, receiver.x, receiver.y, hitR);
+          if (hit && (!bestHit || hit.t < bestHit.t)) {
+            bestHit = hit;
+            hitKind = "receiver";
+            hitTarget = receiver;
+          }
+        }
+
+        // 5. Check standalone optical gears without a paired EnergyReceiver
         for (let i = 0; i < gears.length; i += 1) {
           const gear = gears[i];
+          if (receiverLinkedGearIds.has(gear.id)) continue;
           const hit = Geometry.rayCircleIntersection(ox, oy, dx, dy, gear.x, gear.y, gear.radius);
           if (hit && (!bestHit || hit.t < bestHit.t)) {
             bestHit = hit;
@@ -77,7 +147,7 @@ window.G1350 = window.G1350 || {};
           }
         }
 
-        // 4. Check opaque blocking hazards if configured to block beams
+        // 6. Check opaque blocking hazards
         for (let i = 0; i < hazards.length; i += 1) {
           const hazard = hazards[i];
           if (!hazard.blocksBeam || !hazard.isActive) continue;
@@ -89,23 +159,73 @@ window.G1350 = window.G1350 || {};
           }
         }
 
+        const segMaxT = bestHit ? Math.min(bestHit.t, this.maxDistance) : this.maxDistance;
+
+        // 7. Record any required pass-through target areas crossed along this segment
+        for (let i = 0; i < targetAreas.length; i += 1) {
+          const area = targetAreas[i];
+          const passHit = typeof area.radius === "number"
+            ? Geometry.rayCircleIntersection(ox, oy, dx, dy, area.x, area.y, area.radius)
+            : Geometry.rayRectIntersection(ox, oy, dx, dy, area);
+          if (passHit && passHit.t <= segMaxT) {
+            this.hitTargetAreas.add(area.id);
+          }
+        }
+
         if (!bestHit || bestHit.t > this.maxDistance) {
           const ex = ox + dx * this.maxDistance;
           const ey = oy + dy * this.maxDistance;
-          this.segments.push({ x1: ox, y1: oy, x2: ex, y2: ey });
-          this.terminalPoint = { x: ex, y: ey, kind: "limit" };
+          this.segments.push({
+            x1: ox,
+            y1: oy,
+            x2: ex,
+            y2: ey,
+            dx,
+            dy,
+            length: this.maxDistance
+          });
+          this.terminalPoint = { x: ex, y: ey, kind: "limit", nx: -dx, ny: -dy };
           break;
         }
 
-        this.segments.push({ x1: ox, y1: oy, x2: bestHit.x, y2: bestHit.y });
+        this.segments.push({
+          x1: ox,
+          y1: oy,
+          x2: bestHit.x,
+          y2: bestHit.y,
+          dx,
+          dy,
+          length: bestHit.t
+        });
+
+        if (hitKind === "receiver" && hitTarget) {
+          if (hitTarget.acceptsBeam(this.hitTargetAreas)) {
+            this.hitReceivers.add(hitTarget);
+          }
+          this.terminalPoint = {
+            x: bestHit.x,
+            y: bestHit.y,
+            kind: "receiver",
+            nx: bestHit.nx,
+            ny: bestHit.ny
+          };
+          break;
+        }
 
         if (hitKind === "gear" && hitTarget) {
           this.hitGears.add(hitTarget);
-          this.terminalPoint = { x: bestHit.x, y: bestHit.y, kind: "gear" };
+          this.terminalPoint = {
+            x: bestHit.x,
+            y: bestHit.y,
+            kind: "gear",
+            nx: bestHit.nx,
+            ny: bestHit.ny
+          };
           break;
         }
 
         if (hitKind === "mirror") {
+          this.hitMirrors.push({ mirror: hitTarget, x: bestHit.x, y: bestHit.y });
           const reflected = Geometry.reflectVector(dx, dy, bestHit.nx, bestHit.ny);
           ox = bestHit.x + reflected.dx * 0.5;
           oy = bestHit.y + reflected.dy * 0.5;
@@ -114,45 +234,194 @@ window.G1350 = window.G1350 || {};
           continue;
         }
 
-        this.terminalPoint = { x: bestHit.x, y: bestHit.y, kind: hitKind };
+        this.terminalPoint = {
+          x: bestHit.x,
+          y: bestHit.y,
+          kind: hitKind,
+          nx: bestHit.nx,
+          ny: bestHit.ny
+        };
         break;
       }
     }
 
+    /**
+     * Updates subtle amber energy motes flowing along active segments
+     * and impact sparks at the beam's terminal point.
+     */
+    updateParticles(dt, isActive = true) {
+      if (isActive && this.segments.length > 0) {
+        this.particleSpawnTimer -= dt;
+        if (this.particleSpawnTimer <= 0) {
+          this.particleSpawnTimer = 0.045;
+          const seg = this.segments[Math.floor(Math.random() * this.segments.length)];
+          if (seg && seg.length > 18) {
+            const dist = Math.random() * Math.max(4, seg.length - 16);
+            const perpX = -seg.dy;
+            const perpY = seg.dx;
+            const offset = (Math.random() - 0.5) * 6;
+            const speed = 150 + Math.random() * 140;
+
+            this.beamParticles.push({
+              x: seg.x1 + seg.dx * dist + perpX * offset,
+              y: seg.y1 + seg.dy * dist + perpY * offset,
+              vx: seg.dx * speed + perpX * (Math.random() - 0.5) * 14,
+              vy: seg.dy * speed + perpY * (Math.random() - 0.5) * 14,
+              life: 0,
+              maxLife: Math.min(0.45, Math.max(0.16, (seg.length - dist) / speed)),
+              size: 1.4 + Math.random() * 1.8,
+              color: Math.random() > 0.4 ? "#ffd27d" : "#ff9b3d"
+            });
+          }
+        }
+
+        if (this.terminalPoint && this.terminalPoint.kind !== "limit") {
+          this.impactSparkTimer -= dt;
+          if (this.impactSparkTimer <= 0) {
+            const isReceiverHit = this.terminalPoint.kind === "receiver" || this.terminalPoint.kind === "gear";
+            this.impactSparkTimer = isReceiverHit ? 0.09 : 0.075;
+            const baseAngle = Math.atan2(this.terminalPoint.ny || 0, this.terminalPoint.nx || -1);
+            const spread = isReceiverHit ? Math.PI : 1.1;
+            const sparkAngle = baseAngle + (Math.random() - 0.5) * spread;
+            const speed = isReceiverHit ? 40 + Math.random() * 65 : 55 + Math.random() * 85;
+
+            this.impactSparks.push({
+              x: this.terminalPoint.x,
+              y: this.terminalPoint.y,
+              vx: Math.cos(sparkAngle) * speed,
+              vy: Math.sin(sparkAngle) * speed,
+              life: 0,
+              maxLife: 0.22 + Math.random() * 0.2,
+              size: 1.3 + Math.random() * 1.5,
+              color: isReceiverHit ? "#ffe49e" : "#ff7e3d"
+            });
+          }
+        }
+      }
+
+      for (let i = this.beamParticles.length - 1; i >= 0; i -= 1) {
+        const p = this.beamParticles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          this.beamParticles.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+      }
+
+      for (let i = this.impactSparks.length - 1; i >= 0; i -= 1) {
+        const s = this.impactSparks[i];
+        s.life += dt;
+        if (s.life >= s.maxLife) {
+          this.impactSparks.splice(i, 1);
+          continue;
+        }
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vx *= 1 - Math.min(1, dt * 4);
+        s.vy *= 1 - Math.min(1, dt * 4);
+      }
+    }
+
     render(ctx, elapsedTime) {
+      this.renderParticles(ctx);
       if (this.segments.length === 0) return;
 
-      const pulse = 0.88 + Math.sin(elapsedTime * 9) * 0.12;
+      const pulse = 0.9 + Math.sin(elapsedTime * 9) * 0.1;
+      const hitsTarget = this.hitReceivers.size > 0 || this.hitGears.size > 0;
+
       ctx.save();
       ctx.lineCap = "round";
 
-      // Outer thermal aura
-      ctx.strokeStyle = "rgba(255, 106, 43, 0.24)";
-      ctx.lineWidth = 12 * pulse;
+      // 1. Wide outer thermal bloom (ensures high visibility on dark stone)
+      ctx.strokeStyle = hitsTarget
+        ? "rgba(255, 166, 56, 0.26)"
+        : "rgba(255, 106, 43, 0.24)";
+      ctx.lineWidth = 15 * pulse;
       this.strokePath(ctx);
 
-      // Mid ember beam
+      // 2. Glowing orange main beam
       ctx.strokeStyle = this.color;
-      ctx.lineWidth = 5 * pulse;
+      ctx.lineWidth = 6.2 * pulse;
       this.strokePath(ctx);
 
-      // Inner white-gold filament
-      ctx.strokeStyle = "#fff1c9";
+      // 3. Animated amber energy pulse flowing along the beam direction
+      ctx.strokeStyle = "rgba(255, 198, 92, 0.85)";
+      ctx.lineWidth = 3.4;
+      ctx.setLineDash([14, 18]);
+      ctx.lineDashOffset = -elapsedTime * 190;
+      this.strokePath(ctx);
+      ctx.setLineDash([]);
+
+      // 4. Inner white-amber core filament
+      ctx.strokeStyle = "#fff3cf";
       ctx.lineWidth = 1.9;
       this.strokePath(ctx);
 
-      // Impact flare
+      // 5. Mirror reflection node flares (prepared for Level 3)
+      for (let i = 0; i < this.hitMirrors.length; i += 1) {
+        const hm = this.hitMirrors[i];
+        const r = 11 + Math.sin(elapsedTime * 14 + i) * 2;
+        const grad = ctx.createRadialGradient(hm.x, hm.y, 1, hm.x, hm.y, r);
+        grad.addColorStop(0, "rgba(255, 248, 224, 0.95)");
+        grad.addColorStop(0.45, "rgba(255, 180, 72, 0.7)");
+        grad.addColorStop(1, "rgba(255, 106, 43, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(hm.x, hm.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 6. Terminal impact flare (target absorption vs wall/obstacle block)
       if (this.terminalPoint) {
-        const { x, y } = this.terminalPoint;
-        const flareRadius = 7 + Math.sin(elapsedTime * 14) * 2;
+        const { x, y, kind } = this.terminalPoint;
+        const isHit = kind === "receiver" || kind === "gear";
+        const flareRadius = (isHit ? 10 : 7.5) + Math.sin(elapsedTime * 14) * 2;
         const grad = ctx.createRadialGradient(x, y, 1, x, y, flareRadius * 2);
-        grad.addColorStop(0, "rgba(255, 244, 204, 0.95)");
-        grad.addColorStop(0.45, "rgba(255, 120, 48, 0.7)");
+        grad.addColorStop(0, "rgba(255, 246, 214, 0.95)");
+        grad.addColorStop(0.45, isHit ? "rgba(255, 184, 68, 0.8)" : "rgba(255, 106, 43, 0.7)");
         grad.addColorStop(1, "rgba(255, 106, 43, 0)");
 
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(x, y, flareRadius * 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle deflection ring when blocked by a wall or obstacle
+        if (!isHit && (kind === "wall" || kind === "obstacle" || kind === "hazard")) {
+          ctx.strokeStyle = "rgba(255, 134, 72, 0.55)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(x, y, 6 + Math.sin(elapsedTime * 10) * 1.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    renderParticles(ctx) {
+      if (this.beamParticles.length === 0 && this.impactSparks.length === 0) return;
+      ctx.save();
+
+      for (let i = 0; i < this.beamParticles.length; i += 1) {
+        const p = this.beamParticles[i];
+        const alpha = Math.sin((p.life / p.maxLife) * Math.PI);
+        ctx.globalAlpha = Math.max(0, alpha * 0.9);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let i = 0; i < this.impactSparks.length; i += 1) {
+        const s = this.impactSparks[i];
+        const alpha = 1 - s.life / s.maxLife;
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
         ctx.fill();
       }
 

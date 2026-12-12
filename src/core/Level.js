@@ -1,32 +1,67 @@
 window.G1350 = window.G1350 || {};
 
 (function (ns) {
-  const { Geometry, Player, Theodolite, Gear, Hazard } = ns;
+  const { Geometry, Player, Theodolite, Gear, Hazard, EnergyReceiver, LaserEmitter } = ns;
 
   /**
-   * Owns all entities, spatial geometry, beam simulation, and completion checks
-   * for a single playable sector.
+   * Owns all entities, spatial geometry, beam simulation, receiver activation,
+   * and completion checks for a single playable sector.
    */
   class Level {
-    constructor(config) {
+    constructor(config, { onReceiverActivate = null } = {}) {
       this.config = config;
       this.id = config.id;
       this.name = config.name;
       this.bounds = { ...config.bounds };
       this.walls = config.walls.map((w) => ({ ...w }));
+      this.obstacles = (config.obstacles || []).map((o) => ({ ...o }));
       this.mirrors = (config.mirrors || []).map((m) => ({ ...m }));
+      this.targetAreas = (config.targetAreas || []).map((a) => ({ ...a }));
       this.exit = { ...config.exit };
+      this.onReceiverActivate = onReceiverActivate;
 
       this.player = new Player(config.playerSpawn);
       this.theodolites = config.theodolites.map((t) => new Theodolite(t));
+      this.emitters = (config.emitters || []).map((e) => new LaserEmitter({ ...e, standalone: true }));
       this.gears = config.gears.map((g) => new Gear(g));
+      this.receivers = this.buildReceivers(config);
       this.hazards = (config.hazards || []).map((h) => new Hazard(h));
       this.environment = ns.Environment ? new ns.Environment(config) : null;
       this.operatorMode = config.operatorMode !== false;
 
       this.exitUnlocked = false;
+      this.forgeActivated = false;
       this.status = "playing"; // "playing" | "hazard_hit" | "complete"
       this.elapsedTime = 0;
+    }
+
+    buildReceivers(config) {
+      if (Array.isArray(config.receivers) && config.receivers.length > 0) {
+        return config.receivers.map((r) => {
+          const linkedGear = this.gears.find((g) => g.id === r.linkedGearId);
+          const samePos = Boolean(
+            linkedGear && Geometry.distance(r.x, r.y, linkedGear.x, linkedGear.y) < 4
+          );
+          return new EnergyReceiver({
+            ...r,
+            isGearMounted: r.isGearMounted !== undefined ? r.isGearMounted : samePos
+          });
+        });
+      }
+
+      // Auto-pair an EnergyReceiver node with each receptor Gear for seamless compatibility
+      return this.gears.map((gear) => new EnergyReceiver({
+        id: `${gear.id}-receiver`,
+        x: gear.x,
+        y: gear.y,
+        radius: gear.radius,
+        toleranceRadius: 4,
+        chargeRate: gear.chargeRate,
+        decayRate: gear.decayRate,
+        requiredTargetAreaIds: config.requiredTargetAreaIds || [],
+        linkedGearId: gear.id,
+        isGearMounted: true
+      }));
     }
 
     reset() {
@@ -34,8 +69,14 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < this.theodolites.length; i += 1) {
         this.theodolites[i].reset();
       }
+      for (let i = 0; i < this.emitters.length; i += 1) {
+        this.emitters[i].reset();
+      }
       for (let i = 0; i < this.gears.length; i += 1) {
         this.gears[i].reset();
+      }
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        this.receivers[i].reset();
       }
       for (let i = 0; i < this.hazards.length; i += 1) {
         this.hazards[i].reset();
@@ -44,6 +85,7 @@ window.G1350 = window.G1350 || {};
         this.environment.reset();
       }
       this.exitUnlocked = false;
+      this.forgeActivated = false;
       this.status = "playing";
       this.elapsedTime = 0;
     }
@@ -78,26 +120,71 @@ window.G1350 = window.G1350 || {};
       const traceContext = {
         bounds: this.bounds,
         walls: this.walls,
+        obstacles: this.obstacles,
         mirrors: this.mirrors,
+        receivers: this.receivers,
         gears: this.gears,
-        hazards: this.hazards
+        hazards: this.hazards,
+        targetAreas: this.targetAreas
       };
 
+      const receiverHitCounts = new Map();
       const litGears = new Set();
+      this.activeTargetAreas = new Set();
+
       for (let i = 0; i < this.theodolites.length; i += 1) {
         const theo = this.theodolites[i];
         theo.update(dt, this.player, input, traceContext);
+        theo.laser.hitReceivers.forEach((rec) => {
+          receiverHitCounts.set(rec, (receiverHitCounts.get(rec) || 0) + 1);
+        });
         theo.laser.hitGears.forEach((gear) => litGears.add(gear));
+        theo.laser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
+      }
+
+      for (let i = 0; i < this.emitters.length; i += 1) {
+        const emitter = this.emitters[i];
+        emitter.update(dt, traceContext);
+        emitter.laser.hitReceivers.forEach((rec) => {
+          receiverHitCounts.set(rec, (receiverHitCounts.get(rec) || 0) + 1);
+        });
+        emitter.laser.hitGears.forEach((gear) => litGears.add(gear));
+        emitter.laser.hitTargetAreas.forEach((id) => this.activeTargetAreas.add(id));
+      }
+
+      let activeReceiversCount = 0;
+      const receiverByGearId = new Map();
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        const rec = this.receivers[i];
+        const hits = receiverHitCounts.get(rec) || 0;
+        const result = rec.update(dt, hits);
+        if (result.newlyActivated && typeof this.onReceiverActivate === "function") {
+          this.onReceiverActivate(rec);
+        }
+        if (rec.isActive) activeReceiversCount += 1;
+        if (rec.linkedGearId) {
+          receiverByGearId.set(rec.linkedGearId, rec);
+        }
       }
 
       let energizedCount = 0;
       for (let i = 0; i < this.gears.length; i += 1) {
         const gear = this.gears[i];
-        gear.update(dt, litGears.has(gear));
+        const pairedReceiver = receiverByGearId.get(gear.id);
+        if (pairedReceiver) {
+          gear.update(dt, pairedReceiver.isLit, pairedReceiver.charge, pairedReceiver.isActive);
+        } else {
+          gear.update(dt, litGears.has(gear));
+        }
         if (gear.isEnergized) energizedCount += 1;
       }
 
-      this.exitUnlocked = this.gears.length > 0 && energizedCount === this.gears.length;
+      const allReceiversActive = this.receivers.length === 0 || activeReceiversCount === this.receivers.length;
+      const allGearsEnergized = this.gears.length === 0 || energizedCount === this.gears.length;
+      const hasObjectives = this.receivers.length > 0 || this.gears.length > 0;
+
+      this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized;
+      this.exitUnlocked = this.forgeActivated;
 
       if (this.exitUnlocked) {
         const reachedExit = Geometry.circlesOverlap(
@@ -118,6 +205,14 @@ window.G1350 = window.G1350 || {};
       let count = 0;
       for (let i = 0; i < this.gears.length; i += 1) {
         if (this.gears[i].isEnergized) count += 1;
+      }
+      return count;
+    }
+
+    getActiveReceiverCount() {
+      let count = 0;
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        if (this.receivers[i].isActive) count += 1;
       }
       return count;
     }
@@ -147,17 +242,20 @@ window.G1350 = window.G1350 || {};
 
     getActiveScopeStatus() {
       const target = this.getActiveTheodolite();
-      if (!target) return { label: "OFFLINE", aligned: false, activated: false };
+      if (!target) return { label: "OFFLINE", aligned: false, activated: false, misaligned: false };
       if (target.isAligned && target.isActivated) {
-        return { label: "LOCKED ON", aligned: true, activated: true };
+        return { label: "LOCKED ON", aligned: true, activated: true, misaligned: false };
+      }
+      if (target.isActivated && target.isBlocked) {
+        return { label: "OBSTRUCTED", aligned: false, activated: true, misaligned: true };
+      }
+      if (target.isActivated && target.isMissingTarget) {
+        return { label: "MISALIGNED", aligned: false, activated: true, misaligned: true };
       }
       if (target.isAligned) {
-        return { label: "ALIGNED", aligned: true, activated: false };
+        return { label: "ALIGNED", aligned: true, activated: false, misaligned: false };
       }
-      if (target.isActivated) {
-        return { label: "FIRING", aligned: false, activated: true };
-      }
-      return { label: "AIMING", aligned: false, activated: false };
+      return { label: "AIMING", aligned: false, activated: false, misaligned: false };
     }
 
     render(ctx) {
@@ -167,6 +265,7 @@ window.G1350 = window.G1350 || {};
         this.renderFloorGrid(ctx);
       }
 
+      this.renderForgeConduits(ctx);
       this.renderExit(ctx);
 
       if (this.environment) {
@@ -175,10 +274,16 @@ window.G1350 = window.G1350 || {};
         this.renderWalls(ctx);
       }
 
+      this.renderObstacles(ctx);
+      this.renderTargetAreas(ctx);
       this.renderMirrors(ctx);
 
       for (let i = 0; i < this.hazards.length; i += 1) {
         this.hazards[i].render(ctx, this.elapsedTime);
+      }
+
+      for (let i = 0; i < this.emitters.length; i += 1) {
+        this.emitters[i].renderBeam(ctx, this.elapsedTime);
       }
 
       for (let i = 0; i < this.theodolites.length; i += 1) {
@@ -187,6 +292,14 @@ window.G1350 = window.G1350 || {};
 
       for (let i = 0; i < this.gears.length; i += 1) {
         this.gears[i].render(ctx);
+      }
+
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        this.receivers[i].render(ctx, this.elapsedTime);
+      }
+
+      for (let i = 0; i < this.emitters.length; i += 1) {
+        this.emitters[i].renderStandalone(ctx, this.elapsedTime);
       }
 
       for (let i = 0; i < this.theodolites.length; i += 1) {
@@ -199,6 +312,103 @@ window.G1350 = window.G1350 || {};
       if (this.environment) {
         this.environment.renderForeground(ctx);
       }
+    }
+
+    renderForgeConduits(ctx) {
+      if (this.receivers.length === 0) return;
+
+      ctx.save();
+      for (let i = 0; i < this.receivers.length; i += 1) {
+        const rec = this.receivers[i];
+        const midX = rec.x;
+        const midY = this.exit.y;
+
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Recessed brass floor conduit trench
+        ctx.strokeStyle = "#11151d";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(rec.x, rec.y);
+        ctx.lineTo(midX, midY);
+        ctx.lineTo(this.exit.x, this.exit.y);
+        ctx.stroke();
+
+        // Active glowing energy flow along the forge conduit
+        if (rec.charge > 0.05) {
+          ctx.strokeStyle = rec.isActive
+            ? "rgba(125, 255, 179, 0.72)"
+            : `rgba(255, 155, 61, ${0.25 + rec.charge * 0.45})`;
+          ctx.lineWidth = rec.isActive ? 3.5 : 2.5;
+          if (rec.isActive) {
+            ctx.setLineDash([10, 8]);
+            ctx.lineDashOffset = -this.elapsedTime * 48;
+          }
+          ctx.beginPath();
+          ctx.moveTo(rec.x, rec.y);
+          ctx.lineTo(midX, midY);
+          ctx.lineTo(this.exit.x, this.exit.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.strokeStyle = "rgba(168, 116, 56, 0.22)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(rec.x, rec.y);
+          ctx.lineTo(midX, midY);
+          ctx.lineTo(this.exit.x, this.exit.y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    renderTargetAreas(ctx) {
+      if (this.targetAreas.length === 0) return;
+      ctx.save();
+
+      for (let i = 0; i < this.targetAreas.length; i += 1) {
+        const area = this.targetAreas[i];
+        const isPassed = Boolean(this.activeTargetAreas && this.activeTargetAreas.has(area.id));
+        const r = area.radius || 32;
+
+        ctx.strokeStyle = isPassed
+          ? "rgba(255, 198, 92, 0.48)"
+          : "rgba(138, 183, 194, 0.16)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(area.x, area.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.restore();
+    }
+
+    renderObstacles(ctx) {
+      if (this.obstacles.length === 0) return;
+      ctx.save();
+
+      for (let i = 0; i < this.obstacles.length; i += 1) {
+        const obs = this.obstacles[i];
+        ctx.fillStyle = "#2b2a34";
+        ctx.strokeStyle = "#625d70";
+        ctx.lineWidth = 2;
+
+        if (typeof obs.radius === "number") {
+          ctx.beginPath();
+          ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+          ctx.strokeRect(obs.x + 0.5, obs.y + 0.5, obs.width - 1, obs.height - 1);
+        }
+      }
+
+      ctx.restore();
     }
 
     renderFloorGrid(ctx) {
@@ -259,12 +469,12 @@ window.G1350 = window.G1350 || {};
 
       if (this.exitUnlocked) {
         const pulse = 0.85 + Math.sin(this.elapsedTime * 5) * 0.15;
-        const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, radius * 1.45);
-        grad.addColorStop(0, "rgba(125, 255, 179, 0.7)");
+        const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, radius * 1.55);
+        grad.addColorStop(0, "rgba(125, 255, 179, 0.72)");
         grad.addColorStop(1, "rgba(77, 166, 169, 0)");
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(0, 0, radius * 1.45 * pulse, 0, Math.PI * 2);
+        ctx.arc(0, 0, radius * 1.55 * pulse, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -280,7 +490,7 @@ window.G1350 = window.G1350 || {};
       ctx.font = "700 10px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(this.exitUnlocked ? "EXIT" : "LOCKED", 0, 0);
+      ctx.fillText(this.exitUnlocked ? "FORGE ON" : "LOCKED", 0, 0);
 
       ctx.restore();
     }
@@ -291,22 +501,59 @@ window.G1350 = window.G1350 || {};
         if (theo.locked) continue;
 
         ctx.save();
-        ctx.fillStyle = "rgba(14, 16, 21, 0.88)";
-        ctx.strokeStyle = theo.isAligned ? "#7dffb3" : "#d49b4b";
-        ctx.lineWidth = 1.2;
+        const isMiss = theo.isMissingTarget;
+        const borderColor = theo.isAligned
+          ? "#7dffb3"
+          : isMiss
+            ? "#ff8c52"
+            : "#d49b4b";
 
-        const stateTag = theo.isAligned ? "ALIGNED" : theo.isActivated ? "ACTIVE" : "STANDBY";
+        const stateTag = theo.isAligned && theo.isActivated
+          ? "LOCKED ON"
+          : theo.isBlocked
+            ? "BLOCKED"
+            : isMiss
+              ? "MISALIGNED"
+              : theo.isAligned
+                ? "ALIGNED"
+                : "STANDBY";
+
         const label = `${theo.getBearingDegrees()}°  •  ${stateTag}`;
         ctx.font = "600 11px 'Segoe UI', sans-serif";
         const boxW = ctx.measureText(label).width + 16;
         const boxX = theo.x - boxW / 2;
         const boxY = theo.y - theo.radius - 36;
+
+        ctx.fillStyle = "rgba(14, 16, 21, 0.88)";
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1.2;
         ctx.fillRect(boxX, boxY, boxW, 20);
         ctx.strokeRect(boxX, boxY, boxW, 20);
-        ctx.fillStyle = theo.isAligned ? "#7dffb3" : "#ffcb77";
+
+        ctx.fillStyle = theo.isAligned ? "#7dffb3" : isMiss ? "#ffa06e" : "#ffcb77";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(label, theo.x, boxY + 10);
+
+        // Subtle laser failure indication near impact point when active beam misses receiver
+        if (isMiss && theo.laser.terminalPoint) {
+          const tp = theo.laser.terminalPoint;
+          const failLabel = theo.isBlocked ? "BLOCKED" : "MISS";
+          ctx.font = "700 9px 'Segoe UI', sans-serif";
+          const fw = ctx.measureText(failLabel).width + 12;
+          const fx = Geometry.clamp(tp.x - fw / 2, 16, this.bounds.width - fw - 16);
+          const fy = Geometry.clamp(tp.y - 24, 16, this.bounds.height - 24);
+
+          ctx.fillStyle = "rgba(24, 14, 14, 0.82)";
+          ctx.strokeStyle = "rgba(255, 118, 66, 0.72)";
+          ctx.lineWidth = 1;
+          ctx.fillRect(fx, fy, fw, 15);
+          ctx.strokeRect(fx, fy, fw, 15);
+
+          ctx.fillStyle = "#ff9d70";
+          ctx.fillText(failLabel, fx + fw / 2, fy + 7.5);
+        }
+
         ctx.restore();
       }
     }

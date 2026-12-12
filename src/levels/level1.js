@@ -23,6 +23,16 @@ window.G1350 = window.G1350 || {};
       { x: 420, y: 315, width: 36, height: 167 }
     ],
     mirrors: [],
+    targetAreas: [
+      {
+        id: "aperture-1",
+        x: 438,
+        y: 262,
+        radius: 50,
+        label: "Basalt Aperture"
+      }
+    ],
+    requiredTargetAreaIds: ["aperture-1"],
     theodolites: [
       {
         id: "theo-1",

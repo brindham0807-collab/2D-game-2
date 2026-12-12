@@ -1,7 +1,7 @@
 window.G1350 = window.G1350 || {};
 
 (function (ns) {
-  const { Geometry, Laser } = ns;
+  const { Geometry, Laser, LaserEmitter } = ns;
 
   /**
    * Mechanical transit scope ("Cinder-Hearth Theodolite") with constrained
@@ -54,25 +54,40 @@ window.G1350 = window.G1350 || {};
       this.locked = locked;
       this.isPlayerNear = true;
       this.isAligned = false;
+      this.isBlocked = false;
+      this.isMissingTarget = false;
       this.alignmentGlow = 0;
       this.activationPulse = 0;
 
       this.aimBeam = new Laser({ maxBounces: 6, color: "#ff9f43" });
-      this.laser = new Laser({ maxBounces: 6, color: "#ff6a2b" });
+      this.emitter = new LaserEmitter({
+        id: `${id}-emitter`,
+        x,
+        y,
+        angle: this.angle,
+        activated,
+        standalone: false,
+        maxBounces: 6,
+        color: "#ff6a2b"
+      });
+      this.laser = this.emitter.laser;
     }
 
     reset() {
       this.angle = this.initialAngle;
       this.targetAngle = this.initialAngle;
-      this.isActivated = this.initialActivated;
+      this.emitter.reset();
+      this.isActivated = this.emitter.isActivated;
       this.isAligned = false;
+      this.isBlocked = false;
+      this.isMissingTarget = false;
       this.alignmentGlow = 0;
       this.activationPulse = 0;
     }
 
     toggleActivated() {
       if (this.locked) return this.isActivated;
-      this.isActivated = !this.isActivated;
+      this.isActivated = this.emitter.toggleActivated();
       this.activationPulse = 1;
       return this.isActivated;
     }
@@ -140,27 +155,24 @@ window.G1350 = window.G1350 || {};
         this.activationPulse = Math.max(0, this.activationPulse - dt * 2.8);
       }
 
-      // Always trace the aiming sightline immediately
-      const muzzleOffset = this.radius + 6;
+      // Always trace the aiming sightline immediately from the emitter muzzle
+      const muzzleOffset = this.radius + 7;
       const ox = this.x + Math.cos(this.angle) * muzzleOffset;
       const oy = this.y + Math.sin(this.angle) * muzzleOffset;
       this.aimBeam.trace(ox, oy, this.angle, traceContext);
 
-      // Trace active Ember Laser only when mechanism is activated
-      if (this.isActivated) {
-        this.laser.trace(ox, oy, this.angle, traceContext);
-      } else {
-        this.laser.segments = [];
-        this.laser.hitGears.clear();
-        this.laser.terminalPoint = null;
-      }
+      // Update connected laser emitter position, angle, trace, and beam particles
+      this.emitter.setPose(ox, oy, this.angle);
+      this.emitter.update(dt, traceContext);
 
-      // Check alignment against hit gears or configured target angles
-      const hitsTargetGear = this.aimBeam.hitGears.size > 0;
-      const nearTargetAngle = this.targetAnglesRad.some(
-        (target) => Math.abs(Geometry.shortestAngleDiff(this.angle, target)) <= this.alignmentToleranceRad
-      );
-      this.isAligned = hitsTargetGear || nearTargetAngle;
+      // Alignment requires an unobstructed traced ray hitting a receiver or optical gear
+      const hitsTarget = this.aimBeam.hitReceivers.size > 0 || this.aimBeam.hitGears.size > 0;
+      this.isAligned = hitsTarget;
+
+      const activeHitsTarget = this.laser.hitReceivers.size > 0 || this.laser.hitGears.size > 0;
+      const termKind = this.laser.terminalPoint ? this.laser.terminalPoint.kind : null;
+      this.isBlocked = this.isActivated && !activeHitsTarget && (termKind === "wall" || termKind === "obstacle" || termKind === "hazard");
+      this.isMissingTarget = this.isActivated && !activeHitsTarget;
 
       const targetGlow = this.isAligned ? 1 : 0;
       this.alignmentGlow = Geometry.lerp(this.alignmentGlow, targetGlow, 1 - Math.exp(-10 * dt));
@@ -168,9 +180,7 @@ window.G1350 = window.G1350 || {};
 
     renderLaser(ctx, elapsedTime) {
       this.renderAimingLine(ctx, elapsedTime);
-      if (this.isActivated) {
-        this.laser.render(ctx, elapsedTime);
-      }
+      this.emitter.renderBeam(ctx, elapsedTime);
     }
 
     renderAimingLine(ctx, elapsedTime) {

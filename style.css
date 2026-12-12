@@ -119,6 +119,16 @@ body {
   text-shadow: 0 0 8px rgba(125, 255, 179, 0.45);
 }
 
+.stat-value.is-misaligned {
+  color: #ff8c52;
+  text-shadow: 0 0 8px rgba(255, 106, 43, 0.4);
+}
+
+.stat-value.is-active {
+  color: #ffd27d;
+  text-shadow: 0 0 8px rgba(255, 179, 71, 0.45);
+}
+
 .stat-value.is-active {
   color: #ff8a47;
 }

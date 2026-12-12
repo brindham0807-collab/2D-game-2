@@ -39,6 +39,10 @@
         } else {
           audioManager.playClick();
         }
+      },
+      onReceiverActivate: () => {
+        audioManager.unlockAndStartMusic();
+        audioManager.playReceiverActivate();
       }
     });
 
