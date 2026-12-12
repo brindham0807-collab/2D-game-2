@@ -45,6 +45,7 @@ window.G1350 = window.G1350 || {};
       onCoreActivationStart = null,
       onPauseStateChange = null,
       onVictoryShown = null,
+      onPlayAgain = null,
       onSoundToggle = null,
       onReturnToMenu = null,
       onContinueToLevels = null,
@@ -74,6 +75,7 @@ window.G1350 = window.G1350 || {};
       this.onCoreActivationStart = onCoreActivationStart;
       this.onPauseStateChange = onPauseStateChange;
       this.onVictoryShown = onVictoryShown;
+      this.onPlayAgain = onPlayAgain;
       this.onSoundToggle = onSoundToggle;
       this.onReturnToMenu = onReturnToMenu;
       this.onContinueToLevels = onContinueToLevels;
@@ -145,6 +147,7 @@ window.G1350 = window.G1350 || {};
 
     pauseGame() {
       if (!this.isRunning || !this.level || this.level.status !== "playing" || this.isPaused) return;
+      if (this.tutorialManager && this.tutorialManager.isBlockingGameplay()) return;
       this.isPaused = true;
       this.isHintOpen = false;
       this.isPointerAiming = false;
@@ -188,6 +191,7 @@ window.G1350 = window.G1350 || {};
 
     openHint() {
       if (!this.isRunning || !this.level || this.level.status !== "playing") return;
+      if (this.tutorialManager && this.tutorialManager.isBlockingGameplay()) return;
       this.isHintOpen = true;
       this.isPointerAiming = false;
       this.clearInput();
@@ -227,12 +231,16 @@ window.G1350 = window.G1350 || {};
       const config = LevelRegistry.getLevelConfig(levelNumber);
       if (!config) return;
 
+      const wasSuspended = this.isPaused || this.isHintOpen;
       this.currentLevelNumber = levelNumber;
       this.attempts = 1;
       this.logicalWidth = config.bounds.width;
       this.logicalHeight = config.bounds.height;
       this.isPaused = false;
       this.isHintOpen = false;
+      if (wasSuspended && typeof this.onPauseStateChange === "function") {
+        this.onPauseStateChange(false);
+      }
       this.level = new Level(config, {
         onReceiverActivate: (receiver) => {
           if (typeof this.onReceiverActivate === "function") {
@@ -290,10 +298,14 @@ window.G1350 = window.G1350 || {};
 
     resetCurrentLevel() {
       if (!this.level) return;
+      const wasSuspended = this.isPaused || this.isHintOpen;
       this.attempts += 1;
       this.isPaused = false;
       this.isHintOpen = false;
       this.clearInput();
+      if (wasSuspended && typeof this.onPauseStateChange === "function") {
+        this.onPauseStateChange(false);
+      }
       this.level.reset();
       this.overlayShownForStatus = null;
       this.hideOverlay();
@@ -367,6 +379,9 @@ window.G1350 = window.G1350 || {};
         if (this.victoryOverlay.playAgainButton) {
           this.victoryOverlay.playAgainButton.addEventListener("click", () => {
             this.hideOverlay();
+            if (typeof this.onPlayAgain === "function") {
+              this.onPlayAgain();
+            }
             this.startLevel(1);
           });
         }
@@ -754,7 +769,9 @@ window.G1350 = window.G1350 || {};
             ? `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`
             : "--:--";
           const att = st && st.attempts ? `${st.attempts} att` : (isDone ? "Done" : "Pending");
-          return `<div class="victory-result-row"><span>Sector 0${meta.id}: ${meta.title}</span><span class="victory-result-meta">${timeLabel} &bull; ${att}</span></div>`;
+          const scorePart = st && Number.isFinite(st.bestScore) ? `${st.bestScore} pts &bull; ` : "";
+          const ratingPart = st && st.bestRating ? `${st.bestRating} &bull; ` : "";
+          return `<div class="victory-result-row"><span>Sector 0${meta.id}: ${meta.title}</span><span class="victory-result-meta">${scorePart}${ratingPart}${timeLabel} &bull; ${att}</span></div>`;
         }).join("");
       }
 

@@ -1040,7 +1040,9 @@ window.G1350 = window.G1350 || {};
         if (m.gearControlled) continue;
         if (Geometry.distance(worldX, worldY, m.x, m.y) <= m.length * 0.55 + 16) {
           this.selectedMirrorIndex = i;
-          m.isSelected = true;
+          for (let j = 0; j < this.mirrors.length; j += 1) {
+            this.mirrors[j].isSelected = j === i;
+          }
           return true;
         }
       }

@@ -164,6 +164,10 @@
       onVictoryShown: () => {
         audioManager.setMusicMood("victory");
       },
+      onPlayAgain: () => {
+        audioManager.unlockAndStartMusic("gameplay");
+        audioManager.setMusicMood("gameplay");
+      },
       onSoundToggle: () => {
         if (menuManager) menuManager.toggleSound();
       },

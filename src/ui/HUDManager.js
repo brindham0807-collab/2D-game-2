@@ -32,19 +32,34 @@ window.G1350 = window.G1350 || {};
       onHintClose
     }) {
       if (this.el.targetButton && typeof onTargetCycle === "function") {
-        this.el.targetButton.addEventListener("click", () => onTargetCycle());
+        this.el.targetButton.addEventListener("click", () => {
+          this.el.targetButton.blur();
+          onTargetCycle();
+        });
       }
       if (this.el.pauseButton) {
-        this.el.pauseButton.addEventListener("click", () => onPauseToggle());
+        this.el.pauseButton.addEventListener("click", () => {
+          this.el.pauseButton.blur();
+          onPauseToggle();
+        });
       }
       if (this.el.resetButton) {
-        this.el.resetButton.addEventListener("click", () => onRestart());
+        this.el.resetButton.addEventListener("click", () => {
+          this.el.resetButton.blur();
+          onRestart();
+        });
       }
       if (this.el.soundButton) {
-        this.el.soundButton.addEventListener("click", () => onSoundToggle());
+        this.el.soundButton.addEventListener("click", () => {
+          this.el.soundButton.blur();
+          onSoundToggle();
+        });
       }
       if (this.el.hintButton) {
-        this.el.hintButton.addEventListener("click", () => onHintOpen());
+        this.el.hintButton.addEventListener("click", () => {
+          this.el.hintButton.blur();
+          onHintOpen();
+        });
       }
 
       // Pause modal actions

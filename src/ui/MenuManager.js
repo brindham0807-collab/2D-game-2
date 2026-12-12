@@ -364,7 +364,9 @@ window.G1350 = window.G1350 || {};
       if (!isCompleted || !stat) return "";
       const bestScore = Number.isFinite(stat.bestScore) ? stat.bestScore : (stat.score || 0);
       const bestRating = stat.bestRating || stat.rating || "Bronze";
-      const timeText = this.formatDuration(stat.bestTime || 0);
+      const timeText = this.formatDuration(
+        Number.isFinite(stat.bestSeconds) ? stat.bestSeconds : (stat.elapsedSeconds || 0)
+      );
       return `<p class="level-card-stats">Best: ${bestScore} &bull; ${bestRating} &bull; ${timeText}</p>`;
     }
 
@@ -399,7 +401,12 @@ window.G1350 = window.G1350 || {};
       }
       if (this.el.statBestLevel) {
         if (stats.bestLevel) {
-          this.el.statBestLevel.textContent = `Sector 0${stats.bestLevel.level} — ${stats.bestLevel.rating} (${stats.bestLevel.score})`;
+          const lvlNum = stats.bestLevel.levelNumber;
+          const lvlRating = stats.bestLevel.bestRating || stats.bestLevel.rating || "Bronze";
+          const lvlScore = Number.isFinite(stats.bestLevel.bestScore)
+            ? stats.bestLevel.bestScore
+            : (stats.bestLevel.score || 0);
+          this.el.statBestLevel.textContent = `Sector 0${lvlNum} — ${lvlRating} (${lvlScore})`;
         } else {
           this.el.statBestLevel.textContent = "None yet";
         }
