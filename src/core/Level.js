@@ -21,6 +21,7 @@ window.G1350 = window.G1350 || {};
       this.theodolites = config.theodolites.map((t) => new Theodolite(t));
       this.gears = config.gears.map((g) => new Gear(g));
       this.hazards = (config.hazards || []).map((h) => new Hazard(h));
+      this.environment = ns.Environment ? new ns.Environment(config) : null;
 
       this.exitUnlocked = false;
       this.status = "playing"; // "playing" | "hazard_hit" | "complete"
@@ -38,12 +39,18 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < this.hazards.length; i += 1) {
         this.hazards[i].reset();
       }
+      if (this.environment) {
+        this.environment.reset();
+      }
       this.exitUnlocked = false;
       this.status = "playing";
       this.elapsedTime = 0;
     }
 
     update(dt, input) {
+      if (this.environment) {
+        this.environment.update(dt);
+      }
       if (this.status !== "playing") return;
 
       this.elapsedTime += dt;
@@ -116,9 +123,20 @@ window.G1350 = window.G1350 || {};
     }
 
     render(ctx) {
-      this.renderFloorGrid(ctx);
+      if (this.environment) {
+        this.environment.renderBackground(ctx);
+      } else {
+        this.renderFloorGrid(ctx);
+      }
+
       this.renderExit(ctx);
-      this.renderWalls(ctx);
+
+      if (this.environment) {
+        this.environment.renderWalls(ctx, this.walls);
+      } else {
+        this.renderWalls(ctx);
+      }
+
       this.renderMirrors(ctx);
 
       for (let i = 0; i < this.hazards.length; i += 1) {
@@ -139,6 +157,10 @@ window.G1350 = window.G1350 || {};
 
       this.player.render(ctx);
       this.renderWorldHints(ctx);
+
+      if (this.environment) {
+        this.environment.renderForeground(ctx);
+      }
     }
 
     renderFloorGrid(ctx) {

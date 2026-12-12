@@ -1,0 +1,698 @@
+window.G1350 = window.G1350 || {};
+
+(function (ns) {
+  /**
+   * Reusable multi-layer 2D Canvas environment renderer for the underground
+   * blacksmith workshop rooms (Supports Sectors 1-5 via EnvironmentThemes).
+   */
+  class Environment {
+    constructor(levelConfig) {
+      const themeId = levelConfig.environmentTheme || levelConfig.id || 1;
+      const baseTheme = (ns.EnvironmentThemes && ns.EnvironmentThemes[themeId]) || ns.EnvironmentThemes[1];
+
+      this.bounds = { ...levelConfig.bounds };
+      this.levelName = levelConfig.name || baseTheme.title;
+      this.theme = baseTheme;
+      this.palette = baseTheme.palette;
+      this.elapsed = 0;
+
+      this.embers = [];
+      this.smoke = [];
+      this.seedParticles();
+    }
+
+    seedParticles() {
+      this.embers = [];
+      for (let i = 0; i < 34; i += 1) {
+        this.embers.push(this.createEmber(true));
+      }
+
+      this.smoke = [];
+      for (let i = 0; i < 14; i += 1) {
+        this.smoke.push(this.createSmoke(true));
+      }
+    }
+
+    createEmber(randomLife = false) {
+      const furnaces = this.theme.furnaces || [];
+      const chasms = this.theme.chasms || [];
+      let originX = this.bounds.width * (0.2 + Math.random() * 0.6);
+      let originY = this.bounds.height * (0.3 + Math.random() * 0.6);
+
+      if (furnaces.length > 0 && Math.random() < 0.6) {
+        const f = furnaces[Math.floor(Math.random() * furnaces.length)];
+        originX = f.x + (Math.random() - 0.5) * (f.width * 0.7);
+        originY = f.y + f.height * 0.7;
+      } else if (chasms.length > 0) {
+        const c = chasms[Math.floor(Math.random() * chasms.length)];
+        originX = c.x + Math.random() * c.width;
+        originY = c.y + Math.random() * c.height;
+      }
+
+      return {
+        x: originX,
+        y: originY,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -(16 + Math.random() * 28),
+        size: 1.2 + Math.random() * 2.1,
+        life: randomLife ? Math.random() * 2.6 : 0,
+        maxLife: 2.0 + Math.random() * 1.8,
+        phase: Math.random() * Math.PI * 2,
+        color: Math.random() > 0.35 ? "#ff7b2e" : "#ffcb5c"
+      };
+    }
+
+    createSmoke(randomLife = false) {
+      const furnaces = this.theme.furnaces || [];
+      const f = furnaces[0] || { x: 150, y: 72, width: 100 };
+      return {
+        x: f.x + (Math.random() - 0.5) * (f.width * 0.5),
+        y: f.y + 18,
+        vx: (Math.random() - 0.5) * 10,
+        vy: -(12 + Math.random() * 14),
+        radius: 10 + Math.random() * 14,
+        life: randomLife ? Math.random() * 3.0 : 0,
+        maxLife: 2.6 + Math.random() * 1.5
+      };
+    }
+
+    reset() {
+      this.elapsed = 0;
+      this.seedParticles();
+    }
+
+    update(dt) {
+      this.elapsed += dt;
+
+      for (let i = 0; i < this.embers.length; i += 1) {
+        const e = this.embers[i];
+        e.life += dt;
+        e.phase += dt * 3;
+        e.x += (e.vx + Math.sin(e.phase) * 10) * dt;
+        e.y += e.vy * dt;
+        if (e.life >= e.maxLife) {
+          this.embers[i] = this.createEmber(false);
+        }
+      }
+
+      for (let i = 0; i < this.smoke.length; i += 1) {
+        const s = this.smoke[i];
+        s.life += dt;
+        s.x += (s.vx + Math.sin(this.elapsed + i) * 5) * dt;
+        s.y += s.vy * dt;
+        s.radius += dt * 5;
+        if (s.life >= s.maxLife) {
+          this.smoke[i] = this.createSmoke(false);
+        }
+      }
+    }
+
+    /**
+     * Background Layer: outer cavern abyss, recessed pipes/chains, main chamber deck,
+     * chasms with deep mechanical gears, metallic walkways, furnaces, and props.
+     */
+    renderBackground(ctx) {
+      const { width, height } = this.bounds;
+      const p = this.palette;
+
+      // 1. Deep subterranean cavern backdrop (surrounding chasms outside main chamber)
+      const cavGrad = ctx.createLinearGradient(0, 0, 0, height);
+      cavGrad.addColorStop(0, p.cavernTop);
+      cavGrad.addColorStop(1, p.cavernBottom);
+      ctx.fillStyle = cavGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle chasm ember mist in outer abyss
+      const outerGlow = ctx.createRadialGradient(width * 0.5, height * 0.55, 160, width * 0.5, height * 0.55, width * 0.65);
+      outerGlow.addColorStop(0, "rgba(0, 0, 0, 0)");
+      outerGlow.addColorStop(1, "rgba(255, 92, 26, 0.14)");
+      ctx.fillStyle = outerGlow;
+      ctx.fillRect(0, 0, width, height);
+
+      // 2. Outer cavern pipes & background gears
+      this.renderPipes(ctx, this.theme.pipes || []);
+      this.renderBackgroundGears(ctx, this.theme.bgGears || []);
+
+      // 3. Elevated stone workshop floor (x: 40..920, y: 40..500)
+      this.renderChamberFloor(ctx, 40, 40, width - 80, height - 80);
+
+      // 4. Deep interior chasms (with recessed gears & magma glow)
+      this.renderChasms(ctx, this.theme.chasms || []);
+
+      // 5. Metallic walkways and raised machinery platforms
+      this.renderWalkways(ctx, this.theme.walkways || []);
+      this.renderPlatforms(ctx, this.theme.platforms || []);
+
+      // 6. Glowing furnace(s) and blacksmith equipment props
+      this.renderFurnaces(ctx, this.theme.furnaces || []);
+      this.renderProps(ctx, this.theme.props || []);
+
+      // 7. Subtle chamber sector stamp
+      ctx.save();
+      ctx.fillStyle = "rgba(243, 234, 216, 0.18)";
+      ctx.font = "600 12px 'Segoe UI', sans-serif";
+      ctx.fillText(this.levelName.toUpperCase(), 72, 468);
+      ctx.restore();
+    }
+
+    /**
+     * Midground Structure Layer: dark stone walls with industrial bronze brackets.
+     */
+    renderWalls(ctx, walls) {
+      const p = this.palette;
+
+      for (let i = 0; i < walls.length; i += 1) {
+        const w = walls[i];
+
+        // Drop shadow cast onto workshop floor
+        ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+        ctx.fillRect(w.x + 4, w.y + 5, w.width, w.height);
+
+        // Dark charcoal stone block body
+        const grad = ctx.createLinearGradient(w.x, w.y, w.x + w.width, w.y + w.height);
+        grad.addColorStop(0, p.stoneFill);
+        grad.addColorStop(1, "#1b1c24");
+        ctx.fillStyle = grad;
+        ctx.fillRect(w.x, w.y, w.width, w.height);
+
+        // Masonry block seams
+        ctx.strokeStyle = "rgba(10, 11, 15, 0.55)";
+        ctx.lineWidth = 1;
+        if (w.width > w.height) {
+          for (let sx = w.x + 44; sx < w.x + w.width - 12; sx += 44) {
+            ctx.beginPath();
+            ctx.moveTo(sx, w.y);
+            ctx.lineTo(sx, w.y + w.height);
+            ctx.stroke();
+          }
+        } else {
+          for (let sy = w.y + 38; sy < w.y + w.height - 12; sy += 38) {
+            ctx.beginPath();
+            ctx.moveTo(w.x, sy);
+            ctx.lineTo(w.x + w.width, sy);
+            ctx.stroke();
+          }
+        }
+
+        // Metallic edge bevel + bronze rivets at ends
+        ctx.strokeStyle = p.stoneRim;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(w.x + 0.5, w.y + 0.5, w.width - 1, w.height - 1);
+
+        ctx.fillStyle = p.bronzeTrim;
+        ctx.fillRect(w.x + 2, w.y + 2, 4, 4);
+        ctx.fillRect(w.x + w.width - 6, w.y + w.height - 6, 4, 4);
+      }
+    }
+
+    /**
+     * Foreground Layer: hanging chains, drifting embers, rising smoke, and warm lighting vignette.
+     */
+    renderForeground(ctx) {
+      const { width, height } = this.bounds;
+
+      // Overhead hanging chains along upper border
+      this.renderChains(ctx, this.theme.chains || []);
+
+      // Smoke plumes
+      for (let i = 0; i < this.smoke.length; i += 1) {
+        const s = this.smoke[i];
+        const t = s.life / s.maxLife;
+        const alpha = (1 - t) * 0.14;
+        if (alpha <= 0) continue;
+
+        const grad = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, s.radius);
+        grad.addColorStop(0, `rgba(110, 96, 92, ${alpha})`);
+        grad.addColorStop(1, "rgba(25, 22, 24, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Floating glowing orange and golden embers
+      for (let i = 0; i < this.embers.length; i += 1) {
+        const e = this.embers[i];
+        const t = e.life / e.maxLife;
+        const alpha = Math.sin(t * Math.PI) * 0.85;
+        if (alpha <= 0.02) continue;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = e.color;
+        ctx.shadowColor = "#ff7828";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Subtle atmospheric perimeter shadow vignette (keeps center crisp & bright)
+      const vignette = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.5,
+        height * 0.38,
+        width * 0.5,
+        height * 0.5,
+        width * 0.68
+      );
+      vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vignette.addColorStop(1, "rgba(4, 4, 6, 0.36)");
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    renderChamberFloor(ctx, x, y, width, height) {
+      const p = this.palette;
+      ctx.fillStyle = p.floorBase;
+      ctx.fillRect(x, y, width, height);
+
+      // Flagstone grid tiles
+      const tile = 40;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let tx = x + tile; tx < x + width; tx += tile) {
+        ctx.moveTo(tx, y);
+        ctx.lineTo(tx, y + height);
+      }
+      for (let ty = y + tile; ty < y + height; ty += tile) {
+        ctx.moveTo(x, ty);
+        ctx.lineTo(x + width, ty);
+      }
+      ctx.stroke();
+
+      // Subtle alternating stone tile variation
+      ctx.fillStyle = p.floorAccent;
+      for (let tx = x; tx < x + width; tx += tile * 2) {
+        for (let ty = y; ty < y + height; ty += tile * 2) {
+          ctx.globalAlpha = 0.22;
+          ctx.fillRect(tx + 2, ty + 2, tile - 4, tile - 4);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    renderChasms(ctx, chasms) {
+      const glowPulse = 0.85 + Math.sin(this.elapsed * 3.2) * 0.15;
+
+      for (let i = 0; i < chasms.length; i += 1) {
+        const c = chasms[i];
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(c.x, c.y, c.width, c.height);
+        ctx.clip();
+
+        // Abyssal pit base
+        ctx.fillStyle = "#060608";
+        ctx.fillRect(c.x, c.y, c.width, c.height);
+
+        // Deep subterranean molten glow
+        const cx = c.x + c.width * 0.5;
+        const cy = c.y + c.height * 0.5;
+        const pitGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(c.width, c.height) * 0.62);
+        pitGrad.addColorStop(0, this.palette.chasmGlow);
+        pitGrad.addColorStop(0.6, "rgba(150, 42, 10, 0.14)");
+        pitGrad.addColorStop(1, "rgba(5, 5, 7, 0.92)");
+        ctx.globalAlpha = glowPulse;
+        ctx.fillStyle = pitGrad;
+        ctx.fillRect(c.x, c.y, c.width, c.height);
+        ctx.globalAlpha = 1;
+
+        // Recessed chasm gears visible below the floor plane
+        this.renderBackgroundGears(
+          ctx,
+          (this.theme.bgGears || []).filter(
+            (g) => g.x >= c.x - g.radius && g.x <= c.x + c.width + g.radius
+          )
+        );
+
+        // Cliff edge inner shadow
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(c.x, c.y, c.width, c.height);
+
+        ctx.restore();
+
+        // Metallic bronze rim framing the chasm opening
+        ctx.strokeStyle = "#6c5234";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c.x + 1, c.y + 1, c.width - 2, c.height - 2);
+      }
+    }
+
+    renderWalkways(ctx, walkways) {
+      for (let i = 0; i < walkways.length; i += 1) {
+        const w = walkways[i];
+        this.drawMetallicDeck(ctx, w.x, w.y, w.width, w.height, true);
+      }
+    }
+
+    renderPlatforms(ctx, platforms) {
+      for (let i = 0; i < platforms.length; i += 1) {
+        const pl = platforms[i];
+        this.drawMetallicDeck(ctx, pl.x, pl.y, pl.width, pl.height, false);
+      }
+    }
+
+    drawMetallicDeck(ctx, x, y, width, height, isBridge) {
+      ctx.save();
+
+      // Bridge cast shadow into chasm
+      if (isBridge) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.fillRect(x + 4, y + 6, width, height);
+      }
+
+      // Metallic steel plate base
+      const grad = ctx.createLinearGradient(x, y, x, y + height);
+      grad.addColorStop(0, "#333946");
+      grad.addColorStop(1, "#222630");
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, width, height);
+
+      // Industrial diamond/grate tread lines
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let gx = x + 10; gx < x + width; gx += 12) {
+        ctx.moveTo(gx, y + 5);
+        ctx.lineTo(gx, y + height - 5);
+      }
+      ctx.stroke();
+
+      // Bronze border rails & corner bolts
+      ctx.strokeStyle = isBridge ? this.palette.bronzeTrim : "#5e687d";
+      ctx.lineWidth = isBridge ? 3 : 2;
+      ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+
+      const boltOffset = 6;
+      ctx.fillStyle = "#d49b4b";
+      [
+        [x + boltOffset, y + boltOffset],
+        [x + width - boltOffset, y + boltOffset],
+        [x + boltOffset, y + height - boltOffset],
+        [x + width - boltOffset, y + height - boltOffset]
+      ].forEach(([bx, by]) => {
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.restore();
+    }
+
+    renderBackgroundGears(ctx, gears) {
+      for (let i = 0; i < gears.length; i += 1) {
+        const g = gears[i];
+        this.drawMechanicalGear(
+          ctx,
+          g.x,
+          g.y,
+          g.radius,
+          g.teeth,
+          this.elapsed * g.speed
+        );
+      }
+    }
+
+    drawMechanicalGear(ctx, cx, cy, radius, teeth, angle) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = "#2b2420";
+      ctx.strokeStyle = "#6c5236";
+      ctx.lineWidth = 1.6;
+
+      const innerR = radius * 0.84;
+      const outerR = radius;
+      ctx.beginPath();
+      for (let i = 0; i < teeth; i += 1) {
+        const base = (i * Math.PI * 2) / teeth;
+        const step = (Math.PI * 2) / teeth;
+        ctx.lineTo(Math.cos(base) * innerR, Math.sin(base) * innerR);
+        ctx.lineTo(Math.cos(base + step * 0.2) * outerR, Math.sin(base + step * 0.2) * outerR);
+        ctx.lineTo(Math.cos(base + step * 0.5) * outerR, Math.sin(base + step * 0.5) * outerR);
+        ctx.lineTo(Math.cos(base + step * 0.7) * innerR, Math.sin(base + step * 0.7) * innerR);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.48, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = "#141114";
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    renderPipes(ctx, pipes) {
+      for (let i = 0; i < pipes.length; i += 1) {
+        const pts = pipes[i].points;
+        if (!pts || pts.length < 2) continue;
+
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Outer pipe casing
+        ctx.strokeStyle = "#3a2e25";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let j = 1; j < pts.length; j += 1) {
+          ctx.lineTo(pts[j][0], pts[j][1]);
+        }
+        ctx.stroke();
+
+        // Warm metallic highlight ridge
+        ctx.strokeStyle = "#7a5b39";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Pipe joint collars
+        ctx.fillStyle = "#9b7345";
+        for (let j = 1; j < pts.length - 1; j += 1) {
+          ctx.beginPath();
+          ctx.arc(pts[j][0], pts[j][1], 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    renderChains(ctx, chains) {
+      for (let i = 0; i < chains.length; i += 1) {
+        const ch = chains[i];
+        const sway = Math.sin(this.elapsed * 1.4 + i) * 2.5;
+        ctx.save();
+        ctx.strokeStyle = "#5a5e6b";
+        ctx.lineWidth = 2.2;
+
+        for (let y = ch.y1; y < ch.y2; y += 10) {
+          const offset = sway * ((y - ch.y1) / Math.max(1, ch.y2 - ch.y1));
+          ctx.beginPath();
+          ctx.ellipse(ch.x + offset, y + 5, 3.2, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    renderFurnaces(ctx, furnaces) {
+      const flicker = 0.88 + Math.sin(this.elapsed * 9.4) * 0.08 + Math.cos(this.elapsed * 15.1) * 0.04;
+
+      for (let i = 0; i < furnaces.length; i += 1) {
+        const f = furnaces[i];
+        const left = f.x - f.width / 2;
+        const top = f.y;
+
+        ctx.save();
+
+        // Warm floor illumination pool cast from the furnace mouth
+        const floorGlow = ctx.createRadialGradient(
+          f.x,
+          top + f.height + 16,
+          10,
+          f.x,
+          top + f.height + 26,
+          f.width * 1.65
+        );
+        floorGlow.addColorStop(0, `rgba(255, 134, 42, ${0.42 * flicker})`);
+        floorGlow.addColorStop(0.55, `rgba(214, 72, 18, ${0.16 * flicker})`);
+        floorGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = floorGlow;
+        ctx.beginPath();
+        ctx.arc(f.x, top + f.height + 26, f.width * 1.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Masonry furnace hood
+        ctx.fillStyle = "#242228";
+        ctx.strokeStyle = "#7a5832";
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(left, top, f.width, f.height);
+        ctx.strokeRect(left, top, f.width, f.height);
+
+        // Glowing molten firebox aperture
+        const mouthW = f.width * 0.64;
+        const mouthH = f.height * 0.68;
+        const mouthX = f.x - mouthW / 2;
+        const mouthY = top + f.height - mouthH;
+
+        const fireGrad = ctx.createRadialGradient(
+          f.x,
+          mouthY + mouthH * 0.8,
+          4,
+          f.x,
+          mouthY + mouthH * 0.5,
+          mouthW * 0.68
+        );
+        fireGrad.addColorStop(0, `rgba(255, 245, 192, ${0.98 * flicker})`);
+        fireGrad.addColorStop(0.42, `rgba(255, 132, 34, ${0.9 * flicker})`);
+        fireGrad.addColorStop(1, "rgba(110, 22, 8, 0.85)");
+
+        ctx.fillStyle = fireGrad;
+        ctx.fillRect(mouthX, mouthY, mouthW, mouthH);
+
+        // Animated licking flame tongues
+        for (let k = -2; k <= 2; k += 1) {
+          const fx = f.x + k * (mouthW * 0.16);
+          const fh = mouthH * (0.48 + Math.sin(this.elapsed * 11 + k * 1.7) * 0.18);
+          ctx.fillStyle = k % 2 === 0 ? "#ffd875" : "#ff8833";
+          ctx.beginPath();
+          ctx.moveTo(fx - 5, mouthY + mouthH);
+          ctx.quadraticCurveTo(fx + Math.sin(this.elapsed * 14 + k) * 3, mouthY + mouthH - fh, fx + 5, mouthY + mouthH);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Iron grate bars
+        ctx.strokeStyle = "#171417";
+        ctx.lineWidth = 3;
+        for (let bx = mouthX + 10; bx < mouthX + mouthW; bx += 14) {
+          ctx.beginPath();
+          ctx.moveTo(bx, mouthY);
+          ctx.lineTo(bx, mouthY + mouthH);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    renderProps(ctx, props) {
+      for (let i = 0; i < props.length; i += 1) {
+        const prop = props[i];
+        if (prop.type === "anvil") this.drawAnvil(ctx, prop.x, prop.y);
+        else if (prop.type === "trough") this.drawQuenchTrough(ctx, prop.x, prop.y);
+        else if (prop.type === "toolRack") this.drawToolRack(ctx, prop.x, prop.y);
+        else if (prop.type === "workbench") this.drawWorkbench(ctx, prop.x, prop.y);
+      }
+    }
+
+    drawAnvil(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Timber stump base
+      ctx.fillStyle = "#3c281c";
+      ctx.strokeStyle = "#664631";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-16, -12, 32, 24);
+      ctx.strokeRect(-16, -12, 32, 24);
+
+      // Forged iron anvil silhouette
+      ctx.fillStyle = "#484e5e";
+      ctx.strokeStyle = "#8d96ab";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-19, -4);
+      ctx.lineTo(-10, -9);
+      ctx.lineTo(13, -9);
+      ctx.lineTo(20, -2);
+      ctx.lineTo(11, 5);
+      ctx.lineTo(-11, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Resting hammer handle
+      ctx.strokeStyle = "#9c6d3b";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -3);
+      ctx.lineTo(9, 8);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    drawQuenchTrough(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = "#2d2a2e";
+      ctx.strokeStyle = "#7a5b3a";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-22, -12, 44, 24);
+      ctx.strokeRect(-22, -12, 44, 24);
+
+      // Quenching water shimmer
+      const shimmer = 0.75 + Math.sin(this.elapsed * 3.5) * 0.2;
+      ctx.fillStyle = `rgba(66, 138, 150, ${0.65 * shimmer})`;
+      ctx.fillRect(-18, -8, 36, 16);
+      ctx.restore();
+    }
+
+    drawToolRack(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#2b2421";
+      ctx.strokeStyle = "#6b5035";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-10, -26, 20, 52);
+      ctx.strokeRect(-10, -26, 20, 52);
+
+      // Tongs & hammers
+      ctx.strokeStyle = "#8d95a8";
+      ctx.lineWidth = 2;
+      for (let ty = -16; ty <= 16; ty += 16) {
+        ctx.beginPath();
+        ctx.moveTo(-5, ty);
+        ctx.lineTo(6, ty);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawWorkbench(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#3a291d";
+      ctx.strokeStyle = "#7c5838";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-34, -14, 68, 28);
+      ctx.strokeRect(-34, -14, 68, 28);
+
+      // Brass calipers & spare gear ring on bench
+      ctx.strokeStyle = "#d49b4b";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(-14, 0, 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#8a94a6";
+      ctx.fillRect(6, -5, 18, 10);
+      ctx.restore();
+    }
+  }
+
+  ns.Environment = Environment;
+})(window.G1350);
