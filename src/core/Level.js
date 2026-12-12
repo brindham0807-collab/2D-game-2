@@ -17,6 +17,7 @@ window.G1350 = window.G1350 || {};
       this.obstacles = (config.obstacles || []).map((o) => ({ ...o }));
       this.mirrors = (config.mirrors || []).map((m) => ({ ...m }));
       this.targetAreas = (config.targetAreas || []).map((a) => ({ ...a }));
+      this.sourceNodes = (config.sourceNodes || []).map((n) => ({ ...n }));
       this.exit = { ...config.exit };
       this.onReceiverActivate = onReceiverActivate;
 
@@ -33,6 +34,7 @@ window.G1350 = window.G1350 || {};
 
       this.exitUnlocked = false;
       this.forgeActivated = false;
+      this.completionTimer = 0;
       this.status = "playing"; // "playing" | "hazard_hit" | "complete"
       this.elapsedTime = 0;
     }
@@ -93,6 +95,7 @@ window.G1350 = window.G1350 || {};
       }
       this.exitUnlocked = false;
       this.forgeActivated = false;
+      this.completionTimer = 0;
       this.status = "playing";
       this.elapsedTime = 0;
     }
@@ -205,7 +208,17 @@ window.G1350 = window.G1350 || {};
       this.forgeActivated = hasObjectives && allReceiversActive && allGearsEnergized && allRingsAligned;
       this.exitUnlocked = this.forgeActivated;
 
-      if (this.exitUnlocked) {
+      if (this.forgeActivated && this.config.winOnForgeActivated) {
+        const delay = typeof this.config.completionDelay === "number" ? this.config.completionDelay : 0.85;
+        this.completionTimer += dt;
+        if (this.completionTimer >= delay) {
+          this.status = "complete";
+        }
+      } else {
+        this.completionTimer = 0;
+      }
+
+      if (this.exitUnlocked && !this.config.winOnForgeActivated) {
         const reachedExit = Geometry.circlesOverlap(
           this.player.x,
           this.player.y,
@@ -322,7 +335,13 @@ window.G1350 = window.G1350 || {};
       const gearEngaged = this.gearSystem.connections.some((edge) => edge.isEngaged)
         || this.gears.some((gear) => gear.isEngaged);
       const anyGearSpinning = this.gears.some((gear) => Math.abs(gear.angularVelocity) > 0.05);
-      const gearSyncLabel = gearEngaged ? "ENGAGED" : anyGearSpinning ? "SPINNING" : "IDLE";
+      const gearSyncLabel = totalGears === 0
+        ? "NONE"
+        : gearEngaged
+          ? "ENGAGED"
+          : anyGearSpinning
+            ? "SPINNING"
+            : "IDLE";
 
       let gearChargeSum = 0;
       for (let i = 0; i < this.gears.length; i += 1) {
@@ -403,8 +422,10 @@ window.G1350 = window.G1350 || {};
         this.renderFloorGrid(ctx);
       }
 
-      this.renderForgeConduits(ctx);
-      this.renderExit(ctx);
+      if (!this.config.hideExit) {
+        this.renderForgeConduits(ctx);
+        this.renderExit(ctx);
+      }
 
       if (this.environment) {
         this.environment.renderWalls(ctx, this.walls);
@@ -415,6 +436,7 @@ window.G1350 = window.G1350 || {};
       this.renderObstacles(ctx);
       this.renderTargetAreas(ctx);
       this.renderMirrors(ctx);
+      this.renderSourceNodes(ctx);
 
       for (let i = 0; i < this.hazards.length; i += 1) {
         this.hazards[i].render(ctx, this.elapsedTime);
@@ -457,6 +479,82 @@ window.G1350 = window.G1350 || {};
 
       if (this.environment) {
         this.environment.renderForeground(ctx);
+      }
+    }
+
+    renderSourceNodes(ctx) {
+      if (this.sourceNodes.length === 0) return;
+
+      for (let i = 0; i < this.sourceNodes.length; i += 1) {
+        const node = this.sourceNodes[i];
+        const r = node.radius || 20;
+        const targetTheo = node.targetTheodoliteId
+          ? this.theodolites.find((t) => t.id === node.targetTheodoliteId)
+          : null;
+        const isFiring = Boolean(targetTheo && targetTheo.isActivated);
+        const pulse = 0.86 + Math.sin(this.elapsedTime * 6) * 0.14;
+
+        ctx.save();
+
+        // Power conduit linking starting energy node to its Theodolite
+        if (targetTheo) {
+          ctx.strokeStyle = "#12151d";
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(node.x, node.y);
+          ctx.lineTo(targetTheo.x, targetTheo.y);
+          ctx.stroke();
+
+          ctx.strokeStyle = isFiring ? "#ff9843" : "rgba(255, 168, 72, 0.55)";
+          ctx.lineWidth = isFiring ? 3.2 : 2.2;
+          if (isFiring) {
+            ctx.setLineDash([8, 6]);
+            ctx.lineDashOffset = -this.elapsedTime * 55;
+          }
+          ctx.beginPath();
+          ctx.moveTo(node.x, node.y);
+          ctx.lineTo(targetTheo.x, targetTheo.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.translate(node.x, node.y);
+
+        // Warm ember halo around starting energy node
+        const haloR = r * (isFiring ? 2.0 : 1.65) * pulse;
+        const halo = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, haloR);
+        halo.addColorStop(0, isFiring ? "rgba(255, 206, 108, 0.62)" : "rgba(255, 152, 62, 0.4)");
+        halo.addColorStop(1, "rgba(255, 106, 43, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brass/iron pedestal ring
+        ctx.fillStyle = "#1b202b";
+        ctx.strokeStyle = isFiring ? "#ffd27d" : "#d49b4b";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing amber source core
+        const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 0.56);
+        coreGrad.addColorStop(0, "#fff5d6");
+        coreGrad.addColorStop(0.55, "#ffb347");
+        coreGrad.addColorStop(1, "#ff6a2b");
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = "600 9px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffcb77";
+        ctx.fillText(node.label || "START NODE", 0, r + 14);
+
+        ctx.restore();
       }
     }
 

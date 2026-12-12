@@ -346,7 +346,36 @@ window.G1350 = window.G1350 || {};
       for (let i = 0; i < walkways.length; i += 1) {
         const w = walkways[i];
         this.drawMetallicDeck(ctx, w.x, w.y, w.width, w.height, true);
+        if (w.isViaduct) {
+          this.drawLaserViaductChannel(ctx, w);
+        }
       }
+    }
+
+    drawLaserViaductChannel(ctx, w) {
+      const cy = w.y + w.height * 0.5;
+      ctx.save();
+
+      // Recessed optical beam guide channel spanning the chasm
+      ctx.fillStyle = "rgba(12, 14, 20, 0.85)";
+      ctx.fillRect(w.x + 6, cy - 8, w.width - 12, 16);
+
+      ctx.strokeStyle = "rgba(212, 155, 75, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(w.x + 6, cy - 8, w.width - 12, 16);
+
+      // Subtle optical guide chevrons pointing from emitter to receiver
+      ctx.strokeStyle = "rgba(255, 179, 71, 0.35)";
+      ctx.lineWidth = 1.4;
+      for (let x = w.x + 28; x < w.x + w.width - 20; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x - 5, cy - 4);
+        ctx.lineTo(x + 2, cy);
+        ctx.lineTo(x - 5, cy + 4);
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
     renderPlatforms(ctx, platforms) {
@@ -594,7 +623,47 @@ window.G1350 = window.G1350 || {};
         else if (prop.type === "trough") this.drawQuenchTrough(ctx, prop.x, prop.y);
         else if (prop.type === "toolRack") this.drawToolRack(ctx, prop.x, prop.y);
         else if (prop.type === "workbench") this.drawWorkbench(ctx, prop.x, prop.y);
+        else if (prop.type === "bellows") this.drawBellows(ctx, prop.x, prop.y);
       }
+    }
+
+    drawBellows(ctx, x, y) {
+      const pump = 0.88 + Math.sin(this.elapsed * 2.4) * 0.12;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Iron nozzle pointing right toward the furnace
+      ctx.fillStyle = "#484e5e";
+      ctx.strokeStyle = "#8d96ab";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(10, -4, 18, 8);
+      ctx.strokeRect(10, -4, 18, 8);
+
+      // Pleated leather blacksmith bellows body
+      ctx.fillStyle = "#3a251a";
+      ctx.strokeStyle = "#a87438";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-22, -16 * pump);
+      ctx.lineTo(12, -8);
+      ctx.lineTo(12, 8);
+      ctx.lineTo(-22, 16 * pump);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Brass pleat ribs
+      ctx.strokeStyle = "#7a5328";
+      ctx.lineWidth = 1.4;
+      for (let rx = -14; rx <= 2; rx += 8) {
+        const halfH = (12 - (rx + 14) * 0.28) * pump;
+        ctx.beginPath();
+        ctx.moveTo(rx, -halfH);
+        ctx.lineTo(rx, halfH);
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
     drawAnvil(ctx, x, y) {

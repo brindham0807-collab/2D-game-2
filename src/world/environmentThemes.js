@@ -9,7 +9,7 @@ window.G1350 = window.G1350 || {};
   const EnvironmentThemes = {
     1: {
       id: 1,
-      title: "Introductory Blacksmith Room",
+      title: "Introductory Blacksmith Bellows Room",
       palette: {
         cavernTop: "#09080b",
         cavernBottom: "#160e0a",
@@ -18,43 +18,42 @@ window.G1350 = window.G1350 || {};
         stoneFill: "#2a2b35",
         stoneRim: "#545666",
         bronzeTrim: "#a87438",
-        chasmGlow: "rgba(255, 108, 34, 0.34)"
+        chasmGlow: "rgba(255, 108, 34, 0.36)"
       },
       chasms: [
-        { x: 392, y: 58, width: 92, height: 424 }
+        { x: 380, y: 58, width: 200, height: 424 }
       ],
       walkways: [
-        { x: 382, y: 214, width: 112, height: 96, orientation: "horizontal" }
+        { x: 372, y: 242, width: 216, height: 56, orientation: "horizontal", isViaduct: true }
       ],
       platforms: [
-        { x: 158, y: 328, width: 84, height: 84, label: "THEO" },
-        { x: 696, y: 106, width: 88, height: 88, label: "GEAR" },
-        { x: 814, y: 384, width: 82, height: 82, label: "EXIT" }
+        { x: 118, y: 200, width: 174, height: 140, label: "START PLATFORM" },
+        { x: 675, y: 200, width: 140, height: 140, label: "RECEIVER PLATFORM" }
       ],
       furnaces: [
-        { x: 145, y: 58, width: 118, height: 42, orientation: "top" }
+        { x: 185, y: 58, width: 120, height: 42, orientation: "top" }
       ],
       props: [
-        { type: "anvil", x: 96, y: 136 },
-        { type: "trough", x: 256, y: 104 },
-        { type: "toolRack", x: 76, y: 255 },
-        { type: "workbench", x: 745, y: 454 }
+        { type: "bellows", x: 100, y: 122 },
+        { type: "trough", x: 280, y: 102 },
+        { type: "anvil", x: 108, y: 428 },
+        { type: "workbench", x: 745, y: 440 }
       ],
       bgGears: [
-        { x: 438, y: 132, radius: 54, teeth: 12, speed: 0.25 },
-        { x: 438, y: 398, radius: 62, teeth: 14, speed: -0.2 },
+        { x: 480, y: 142, radius: 56, teeth: 12, speed: 0.22 },
+        { x: 480, y: 398, radius: 62, teeth: 14, speed: -0.18 },
         { x: 26, y: 140, radius: 48, teeth: 10, speed: 0.16 },
         { x: 936, y: 280, radius: 58, teeth: 12, speed: -0.18 }
       ],
       pipes: [
-        { points: [[145, 58], [145, 18], [520, 18], [520, 58]] },
+        { points: [[185, 58], [185, 18], [520, 18], [520, 58]] },
         { points: [[640, 58], [640, 22], [935, 22], [935, 220]] },
-        { points: [[60, 500], [60, 522], [392, 522]] },
-        { points: [[484, 522], [890, 522], [890, 500]] }
+        { points: [[60, 500], [60, 522], [380, 522]] },
+        { points: [[580, 522], [890, 522], [890, 500]] }
       ],
       chains: [
         { x: 356, y1: 0, y2: 76 },
-        { x: 520, y1: 0, y2: 76 },
+        { x: 604, y1: 0, y2: 76 },
         { x: 860, y1: 0, y2: 70 }
       ]
     },

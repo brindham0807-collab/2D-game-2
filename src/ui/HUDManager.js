@@ -121,16 +121,26 @@ window.G1350 = window.G1350 || {};
 
       // 4. Gear info
       if (this.el.gearsValue) {
-        this.el.gearsValue.textContent = `${telemetry.energizedGears} / ${telemetry.totalGears}`;
+        this.el.gearsValue.textContent = telemetry.totalGears > 0
+          ? `${telemetry.energizedGears} / ${telemetry.totalGears}`
+          : "N/A";
         this.el.gearsValue.classList.toggle(
           "is-aligned",
           telemetry.totalGears > 0 && telemetry.energizedGears === telemetry.totalGears
         );
       }
       if (this.el.gearSyncValue) {
-        this.el.gearSyncValue.textContent = `${telemetry.gearSyncLabel} (${telemetry.mechanicalProgressPct}%)`;
-        this.el.gearSyncValue.classList.toggle("is-aligned", telemetry.gearEngaged && telemetry.mechanicalProgressPct >= 95);
-        this.el.gearSyncValue.classList.toggle("is-active", telemetry.gearSyncLabel !== "IDLE" && telemetry.mechanicalProgressPct < 95);
+        this.el.gearSyncValue.textContent = telemetry.totalGears > 0
+          ? `${telemetry.gearSyncLabel} (${telemetry.mechanicalProgressPct}%)`
+          : "NONE";
+        this.el.gearSyncValue.classList.toggle(
+          "is-aligned",
+          telemetry.totalGears > 0 && telemetry.gearEngaged && telemetry.mechanicalProgressPct >= 95
+        );
+        this.el.gearSyncValue.classList.toggle(
+          "is-active",
+          telemetry.totalGears > 0 && telemetry.gearSyncLabel !== "IDLE" && telemetry.mechanicalProgressPct < 95
+        );
       }
 
       // 5. Progress bar & objectives

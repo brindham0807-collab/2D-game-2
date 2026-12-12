@@ -9,10 +9,10 @@ window.G1350 = window.G1350 || {};
   const LEVEL_SUMMARIES = [
     {
       id: 1,
-      title: "Survey Bench",
-      description: "Align the brass Theodolite through the basalt aperture and energize the first receptor gear.",
-      objective: "Direct the ember beam through the basalt aperture to engage the forge gears.",
-      hint: "Aim the Theodolite near 338° through the central wall gap, then press Space (or Interact) to fire the beam until both bronze and iron gears synchronize."
+      title: "The First Alignment",
+      description: "Establish a straight ember laser connection from the starting node to the receiving node across the chasm.",
+      objective: "Align the Theodolite and connect the starting energy node to the receiving energy node across the chasm.",
+      hint: "Rotate the Theodolite clockwise toward 000° along the straight viaduct across the chasm, then press Space (or Interact) to activate the laser into the receiving node."
     },
     {
       id: 2,

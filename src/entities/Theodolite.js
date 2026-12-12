@@ -190,8 +190,13 @@ window.G1350 = window.G1350 || {};
       this.isAligned = hitsTarget;
 
       const activeHitsTarget = this.laser.hitReceivers.size > 0 || this.laser.hitGears.size > 0;
-      const termKind = this.laser.terminalPoint ? this.laser.terminalPoint.kind : null;
-      this.isBlocked = this.isActivated && !activeHitsTarget && (termKind === "wall" || termKind === "obstacle" || termKind === "hazard");
+      const tp = this.laser.terminalPoint;
+      const termKind = tp ? tp.kind : null;
+      const bounds = traceContext && traceContext.bounds ? traceContext.bounds : { width: 960, height: 540 };
+      const isInteriorWall = termKind === "wall" && tp
+        && tp.x > 64 && tp.x < bounds.width - 64
+        && tp.y > 64 && tp.y < bounds.height - 64;
+      this.isBlocked = this.isActivated && !activeHitsTarget && (isInteriorWall || termKind === "obstacle" || termKind === "hazard");
       this.isMissingTarget = this.isActivated && !activeHitsTarget;
 
       const targetGlow = this.isAligned ? 1 : 0;

@@ -483,10 +483,12 @@ window.G1350 = window.G1350 || {};
         }
         const hasNext = LevelRegistry.hasLevel(this.currentLevelNumber + 1);
         this.overlay.kicker.textContent = "SECTOR CALIBRATED";
-        this.overlay.title.textContent = `${this.level.name} Clear`;
-        this.overlay.message.textContent = hasNext
-          ? "Optical gear energized and exit hatch reached."
-          : "Sector 01 complete. Sector 02 is now unlocked in Level Selection (coming in Phase 3).";
+        this.overlay.title.textContent = `${this.level.name} Complete`;
+        this.overlay.message.textContent = this.level.config.completionMessage
+          ? this.level.config.completionMessage
+          : hasNext
+            ? "Energy circuit synchronized and exit hatch unlocked."
+            : "Level complete! Next sector is now unlocked in Level Selection.";
         this.overlay.actionButton.textContent = hasNext ? "Next Sector" : "Replay Sector";
         this.overlay.root.classList.remove("hidden");
       }
