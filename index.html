@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>G1350: Ember Theodolite</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-bar" aria-label="Game status bar">
+      <div class="hud-brand">
+        <span class="hud-tag">G1350</span>
+        <h1 class="hud-title">Ember Theodolite</h1>
+      </div>
+
+      <div class="hud-stats" aria-live="polite">
+        <div class="stat-pill">
+          <span class="stat-label">Sector</span>
+          <span id="hud-level" class="stat-value">1 / 5</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Gears</span>
+          <span id="hud-gears" class="stat-value">0 / 1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Bearing</span>
+          <span id="hud-bearing" class="stat-value">---&deg;</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-reset" class="btn btn-brass" type="button" title="Reset current sector (R)">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-area">
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="960" height="540" aria-label="G1350 Ember Theodolite game canvas"></canvas>
+
+        <div id="status-overlay" class="status-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+          <div class="overlay-card">
+            <p id="overlay-kicker" class="overlay-kicker">SECTOR CALIBRATED</p>
+            <h2 id="overlay-title" class="overlay-title">Level Complete</h2>
+            <p id="overlay-message" class="overlay-message"></p>
+            <div class="overlay-actions">
+              <button id="btn-overlay-action" class="btn btn-ember" type="button">Replay Sector</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="controls-bar">
+      <div class="desktop-hints" aria-label="Keyboard controls">
+        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+        <span><kbd>Q</kbd> / <kbd>E</kbd> Aim Theodolite</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+
+      <div id="touch-controls" class="touch-controls" aria-label="Touch controls">
+        <div class="dpad" role="group" aria-label="Movement pad">
+          <button class="touch-btn dpad-up" type="button" data-action="up" aria-label="Move up">&#9650;</button>
+          <button class="touch-btn dpad-left" type="button" data-action="left" aria-label="Move left">&#9664;</button>
+          <button class="touch-btn dpad-down" type="button" data-action="down" aria-label="Move down">&#9660;</button>
+          <button class="touch-btn dpad-right" type="button" data-action="right" aria-label="Move right">&#9654;</button>
+        </div>
+
+        <div class="aim-pad" role="group" aria-label="Theodolite rotation controls">
+          <button class="touch-btn aim-btn" type="button" data-action="rotateLeft" aria-label="Rotate theodolite counter-clockwise">&#10226; Aim</button>
+          <button class="touch-btn aim-btn" type="button" data-action="rotateRight" aria-label="Rotate theodolite clockwise">Aim &#10227;</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script defer src="src/utils/geometry.js"></script>
+  <script defer src="src/entities/Player.js"></script>
+  <script defer src="src/entities/Laser.js"></script>
+  <script defer src="src/entities/Theodolite.js"></script>
+  <script defer src="src/entities/Gear.js"></script>
+  <script defer src="src/entities/Hazard.js"></script>
+  <script defer src="src/levels/level1.js"></script>
+  <script defer src="src/levels/levelRegistry.js"></script>
+  <script defer src="src/core/Level.js"></script>
+  <script defer src="src/core/GameManager.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>
