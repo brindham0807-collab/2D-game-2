@@ -10,6 +10,37 @@
 
     let menuManager = null;
 
+    const hudManager = new ns.HUDManager({
+      levelValue: document.getElementById("hud-level"),
+      levelName: document.getElementById("hud-level-name"),
+      objectiveText: document.getElementById("hud-objective"),
+      bearingValue: document.getElementById("hud-bearing"),
+      rotationDirValue: document.getElementById("hud-rotation-dir"),
+      alignmentBadge: document.getElementById("hud-alignment-badge"),
+      scopeStateValue: document.getElementById("hud-scope-state"),
+      laserStatusValue: document.getElementById("hud-laser-status"),
+      receiversValue: document.getElementById("hud-receivers"),
+      gearsValue: document.getElementById("hud-gears"),
+      gearSyncValue: document.getElementById("hud-gear-sync"),
+      progressBar: document.getElementById("hud-progress-bar"),
+      progressFill: document.getElementById("hud-progress-fill"),
+      objectivesSummary: document.getElementById("hud-objectives-summary"),
+      timerValue: document.getElementById("hud-timer"),
+      pauseButton: document.getElementById("btn-hud-pause"),
+      resetButton: document.getElementById("btn-reset"),
+      soundButton: document.getElementById("btn-hud-sound"),
+      hintButton: document.getElementById("btn-hud-hint"),
+      pauseOverlay: document.getElementById("pause-overlay"),
+      pauseSectorLabel: document.getElementById("pause-sector-label"),
+      pauseResumeButton: document.getElementById("btn-pause-resume"),
+      pauseRestartButton: document.getElementById("btn-pause-restart"),
+      pauseMenuButton: document.getElementById("btn-pause-menu"),
+      hintOverlay: document.getElementById("hint-overlay"),
+      hintSectorLabel: document.getElementById("hint-sector-label"),
+      hintText: document.getElementById("hint-text"),
+      hintCloseButton: document.getElementById("btn-hint-close")
+    });
+
     const gameManager = new ns.GameManager({
       canvas,
       hud: {
@@ -19,6 +50,7 @@
         scopeStateValue: document.getElementById("hud-scope-state"),
         resetButton: document.getElementById("btn-reset")
       },
+      hudManager,
       overlay: {
         root: document.getElementById("status-overlay"),
         kicker: document.getElementById("overlay-kicker"),
@@ -47,7 +79,14 @@
       onGearEngage: () => {
         audioManager.unlockAndStartMusic();
         audioManager.playGearEngage();
-      }
+      },
+      onSoundToggle: () => {
+        if (menuManager) menuManager.toggleSound();
+      },
+      onReturnToMenu: () => {
+        if (menuManager) menuManager.returnToMainMenu();
+      },
+      isSoundEnabled: () => (menuManager ? menuManager.settings.soundEnabled : audioManager.settings.soundEnabled)
     });
 
     menuManager = new ns.MenuManager({

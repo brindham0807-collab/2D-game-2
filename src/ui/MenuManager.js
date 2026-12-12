@@ -76,10 +76,7 @@ window.G1350 = window.G1350 || {};
 
       // Settings controls
       this.el.toggleSound.addEventListener("click", () => {
-        this.settings.soundEnabled = !this.settings.soundEnabled;
-        this.commitSettings();
-        this.audio.unlockAndStartMusic();
-        this.audio.playClick();
+        this.toggleSound();
       });
 
       this.el.musicSlider.addEventListener("input", () => {
@@ -291,6 +288,16 @@ window.G1350 = window.G1350 || {};
       if (!this.el.levelNotice) return;
       this.el.levelNotice.textContent = "";
       this.el.levelNotice.classList.add("hidden");
+    }
+
+    toggleSound() {
+      this.settings.soundEnabled = !this.settings.soundEnabled;
+      this.commitSettings();
+      this.audio.unlockAndStartMusic();
+      if (this.settings.soundEnabled) {
+        this.audio.playClick();
+      }
+      return this.settings.soundEnabled;
     }
 
     commitSettings() {

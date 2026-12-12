@@ -10,6 +10,8 @@ window.G1350 = window.G1350 || {};
   ns.Levels[1] = {
     id: 1,
     name: "Sector 01: Survey Bench",
+    objective: "Direct the ember beam through the basalt aperture to engage the forge gears.",
+    hint: "Aim the Theodolite near 338° through the central wall gap, then press Space (or Interact) to fire the beam until both bronze and iron gears synchronize.",
     bounds: { width: 960, height: 540 },
     playerSpawn: { x: 200, y: 424 },
     operatorMode: true,

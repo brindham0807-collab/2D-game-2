@@ -1,0 +1,207 @@
+window.G1350 = window.G1350 || {};
+
+(function (ns) {
+  /**
+   * Formats elapsed seconds as MM:SS for the gameplay timer.
+   */
+  function formatTime(totalSeconds) {
+    const safe = Math.max(0, Math.floor(totalSeconds || 0));
+    const mins = Math.floor(safe / 60);
+    const secs = safe % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
+  /**
+   * Modular HUD controller managing live telemetry, progress bar, timer,
+   * Pause menu, Hint dialog, and Sound toggle button.
+   */
+  class HUDManager {
+    constructor(elements) {
+      this.el = elements;
+      this.currentHint = "";
+    }
+
+    bindActions({
+      onPauseToggle,
+      onResume,
+      onRestart,
+      onMainMenu,
+      onSoundToggle,
+      onHintOpen,
+      onHintClose
+    }) {
+      if (this.el.pauseButton) {
+        this.el.pauseButton.addEventListener("click", () => onPauseToggle());
+      }
+      if (this.el.resetButton) {
+        this.el.resetButton.addEventListener("click", () => onRestart());
+      }
+      if (this.el.soundButton) {
+        this.el.soundButton.addEventListener("click", () => onSoundToggle());
+      }
+      if (this.el.hintButton) {
+        this.el.hintButton.addEventListener("click", () => onHintOpen());
+      }
+
+      // Pause modal actions
+      if (this.el.pauseResumeButton) {
+        this.el.pauseResumeButton.addEventListener("click", () => onResume());
+      }
+      if (this.el.pauseRestartButton) {
+        this.el.pauseRestartButton.addEventListener("click", () => onRestart());
+      }
+      if (this.el.pauseMenuButton) {
+        this.el.pauseMenuButton.addEventListener("click", () => onMainMenu());
+      }
+
+      // Hint modal close
+      if (this.el.hintCloseButton) {
+        this.el.hintCloseButton.addEventListener("click", () => onHintClose());
+      }
+    }
+
+    sync(telemetry, totalPlannedLevels, { isPaused = false, soundEnabled = true } = {}) {
+      if (!telemetry) return;
+
+      // 1. Level info
+      if (this.el.levelValue) {
+        this.el.levelValue.textContent = `${telemetry.levelNumber} / ${totalPlannedLevels}`;
+      }
+      if (this.el.levelName) {
+        this.el.levelName.textContent = telemetry.levelName;
+      }
+      if (this.el.objectiveText) {
+        this.el.objectiveText.textContent = telemetry.objective;
+      }
+      this.currentHint = telemetry.hint;
+      if (this.el.hintText && this.el.hintText.textContent !== telemetry.hint) {
+        this.el.hintText.textContent = telemetry.hint;
+      }
+
+      // 2. Theodolite info
+      if (this.el.bearingValue) {
+        this.el.bearingValue.textContent = telemetry.bearingText;
+        this.el.bearingValue.classList.toggle("is-aligned", telemetry.isAligned);
+      }
+      if (this.el.rotationDirValue) {
+        this.el.rotationDirValue.textContent = `${telemetry.rotationSymbol} ${telemetry.rotationDirection}`;
+        this.el.rotationDirValue.classList.toggle("is-active", telemetry.rotationDirection !== "HOLD");
+      }
+      if (this.el.scopeStateValue) {
+        this.el.scopeStateValue.textContent = telemetry.scopeLabel;
+        this.el.scopeStateValue.classList.toggle("is-aligned", telemetry.isAligned);
+        this.el.scopeStateValue.classList.toggle("is-misaligned", telemetry.scopeMisaligned);
+        this.el.scopeStateValue.classList.toggle(
+          "is-active",
+          telemetry.scopeActivated && !telemetry.isAligned && !telemetry.scopeMisaligned
+        );
+      }
+      if (this.el.alignmentBadge) {
+        this.el.alignmentBadge.textContent = telemetry.isAligned ? "ALIGNED" : "UNALIGNED";
+        this.el.alignmentBadge.classList.toggle("is-aligned", telemetry.isAligned);
+      }
+
+      // 3. Laser info
+      if (this.el.laserStatusValue) {
+        this.el.laserStatusValue.textContent = telemetry.laserStatus;
+        this.el.laserStatusValue.classList.toggle("is-aligned", telemetry.laserStatus === "LOCKED");
+        this.el.laserStatusValue.classList.toggle(
+          "is-misaligned",
+          telemetry.laserStatus === "MISALIGNED" || telemetry.laserStatus === "BLOCKED"
+        );
+        this.el.laserStatusValue.classList.toggle("is-active", telemetry.laserStatus === "CHARGING");
+      }
+      if (this.el.receiversValue) {
+        this.el.receiversValue.textContent = `${telemetry.activeReceivers} / ${telemetry.totalReceivers}`;
+        this.el.receiversValue.classList.toggle(
+          "is-aligned",
+          telemetry.totalReceivers > 0 && telemetry.activeReceivers === telemetry.totalReceivers
+        );
+      }
+
+      // 4. Gear info
+      if (this.el.gearsValue) {
+        this.el.gearsValue.textContent = `${telemetry.energizedGears} / ${telemetry.totalGears}`;
+        this.el.gearsValue.classList.toggle(
+          "is-aligned",
+          telemetry.totalGears > 0 && telemetry.energizedGears === telemetry.totalGears
+        );
+      }
+      if (this.el.gearSyncValue) {
+        this.el.gearSyncValue.textContent = `${telemetry.gearSyncLabel} (${telemetry.mechanicalProgressPct}%)`;
+        this.el.gearSyncValue.classList.toggle("is-aligned", telemetry.gearEngaged && telemetry.mechanicalProgressPct >= 95);
+        this.el.gearSyncValue.classList.toggle("is-active", telemetry.gearSyncLabel !== "IDLE" && telemetry.mechanicalProgressPct < 95);
+      }
+
+      // 5. Progress bar & objectives
+      if (this.el.progressFill) {
+        this.el.progressFill.style.width = `${telemetry.progressPct}%`;
+        this.el.progressFill.classList.toggle("is-complete", telemetry.progressPct >= 100);
+      }
+      if (this.el.progressBar) {
+        this.el.progressBar.setAttribute("aria-valuenow", String(telemetry.progressPct));
+      }
+      if (this.el.objectivesSummary) {
+        this.el.objectivesSummary.textContent =
+          `${telemetry.completedObjectives} / ${telemetry.totalObjectives} Objectives • ${telemetry.remainingObjectives} Remaining (${telemetry.progressPct}%)`;
+      }
+
+      // 6. Timer
+      if (this.el.timerValue) {
+        this.el.timerValue.textContent = formatTime(telemetry.elapsedSeconds);
+        this.el.timerValue.classList.toggle("is-paused", isPaused);
+      }
+
+      // 7. Buttons
+      this.syncSoundButton(soundEnabled);
+      this.syncPauseButton(isPaused);
+    }
+
+    syncSoundButton(soundEnabled) {
+      if (!this.el.soundButton) return;
+      this.el.soundButton.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+      this.el.soundButton.setAttribute("aria-pressed", String(soundEnabled));
+      this.el.soundButton.classList.toggle("is-muted", !soundEnabled);
+    }
+
+    syncPauseButton(isPaused) {
+      if (!this.el.pauseButton) return;
+      this.el.pauseButton.textContent = isPaused ? "Resume" : "Pause";
+      this.el.pauseButton.setAttribute("aria-pressed", String(isPaused));
+      this.el.pauseButton.classList.toggle("is-paused", isPaused);
+    }
+
+    showPauseModal(telemetry) {
+      if (!this.el.pauseOverlay) return;
+      if (this.el.pauseSectorLabel && telemetry) {
+        this.el.pauseSectorLabel.textContent = `${telemetry.levelName} • ${formatTime(telemetry.elapsedSeconds)}`;
+      }
+      this.el.pauseOverlay.classList.remove("hidden");
+    }
+
+    hidePauseModal() {
+      if (this.el.pauseOverlay) {
+        this.el.pauseOverlay.classList.add("hidden");
+      }
+    }
+
+    showHintModal(telemetry) {
+      if (!this.el.hintOverlay) return;
+      if (this.el.hintSectorLabel && telemetry) {
+        this.el.hintSectorLabel.textContent = telemetry.levelName;
+      }
+      if (this.el.hintText && telemetry) {
+        this.el.hintText.textContent = telemetry.hint;
+      }
+      this.el.hintOverlay.classList.remove("hidden");
+    }
+
+    hideHintModal() {
+      if (this.el.hintOverlay) {
+        this.el.hintOverlay.classList.add("hidden");
+      }
+    }
+  }
+
+  ns.HUDManager = HUDManager;
+})(window.G1350);

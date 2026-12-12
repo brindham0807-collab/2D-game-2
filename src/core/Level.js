@@ -277,6 +277,125 @@ window.G1350 = window.G1350 || {};
       return { label: "AIMING", aligned: false, activated: false, misaligned: false };
     }
 
+    /**
+     * Computes live gameplay telemetry for the Phase 7 HUD.
+     */
+    getHudTelemetry() {
+      const target = this.getActiveTheodolite();
+      const scope = this.getActiveScopeStatus();
+      const summary = ns.LevelRegistry
+        ? ns.LevelRegistry.getLevelSummaries().find((s) => s.id === this.id)
+        : null;
+
+      // Theodolite rotation direction
+      let rotationDirection = "HOLD";
+      let rotationSymbol = "•";
+      if (target) {
+        if (target.angularVelocity > 0.04) {
+          rotationDirection = "CW";
+          rotationSymbol = "↻";
+        } else if (target.angularVelocity < -0.04) {
+          rotationDirection = "CCW";
+          rotationSymbol = "↺";
+        }
+      }
+
+      // Laser telemetry
+      const activeReceivers = this.getActiveReceiverCount();
+      const totalReceivers = this.receivers.length;
+      let laserStatus = "STANDBY";
+      if (target && target.isActivated) {
+        if (target.isBlocked) {
+          laserStatus = "BLOCKED";
+        } else if (target.isMissingTarget) {
+          laserStatus = "MISALIGNED";
+        } else if (activeReceivers >= totalReceivers && totalReceivers > 0) {
+          laserStatus = "LOCKED";
+        } else {
+          laserStatus = "CHARGING";
+        }
+      }
+
+      // Gear telemetry
+      const energizedGears = this.getEnergizedGearCount();
+      const totalGears = this.gears.length;
+      const gearEngaged = this.gearSystem.connections.some((edge) => edge.isEngaged)
+        || this.gears.some((gear) => gear.isEngaged);
+      const anyGearSpinning = this.gears.some((gear) => Math.abs(gear.angularVelocity) > 0.05);
+      const gearSyncLabel = gearEngaged ? "ENGAGED" : anyGearSpinning ? "SPINNING" : "IDLE";
+
+      let gearChargeSum = 0;
+      for (let i = 0; i < this.gears.length; i += 1) {
+        gearChargeSum += this.gears[i].charge;
+      }
+      const mechanicalProgressPct = totalGears > 0
+        ? Math.round((gearChargeSum / totalGears) * 100)
+        : 0;
+
+      // Puzzle objectives & overall progress
+      let totalObjectives = 0;
+      let completedObjectives = 0;
+      const progressParts = [];
+
+      if (totalReceivers > 0) {
+        totalObjectives += 1;
+        if (activeReceivers === totalReceivers) completedObjectives += 1;
+        let recChargeSum = 0;
+        for (let i = 0; i < totalReceivers; i += 1) {
+          recChargeSum += this.receivers[i].charge;
+        }
+        progressParts.push(recChargeSum / totalReceivers);
+      }
+
+      if (totalGears > 0) {
+        totalObjectives += 1;
+        if (energizedGears === totalGears) completedObjectives += 1;
+        progressParts.push(gearChargeSum / totalGears);
+      }
+
+      if (this.puzzleRings.length > 0) {
+        totalObjectives += 1;
+        const alignedRings = this.puzzleRings.filter((r) => r.isAligned).length;
+        if (alignedRings === this.puzzleRings.length) completedObjectives += 1;
+        progressParts.push(alignedRings / this.puzzleRings.length);
+      }
+
+      const remainingObjectives = Math.max(0, totalObjectives - completedObjectives);
+      const progressPct = this.forgeActivated
+        ? 100
+        : progressParts.length > 0
+          ? Math.round((progressParts.reduce((a, b) => a + b, 0) / progressParts.length) * 100)
+          : 0;
+
+      return {
+        levelNumber: this.id,
+        levelName: this.name,
+        objective: this.config.objective || (summary && summary.objective) || "Align the ember beam to activate the forge.",
+        hint: this.config.hint || (summary && summary.hint) || "Rotate the Theodolite and fire the laser beam to power every receiver.",
+        bearingText: this.getActiveBearingText(),
+        rotationDirection,
+        rotationSymbol,
+        isAligned: Boolean(target && target.isAligned),
+        scopeLabel: scope.label,
+        scopeActivated: scope.activated,
+        scopeMisaligned: Boolean(scope.misaligned),
+        laserStatus,
+        activeReceivers,
+        totalReceivers,
+        energizedGears,
+        totalGears,
+        gearEngaged,
+        gearSyncLabel,
+        mechanicalProgressPct,
+        completedObjectives,
+        totalObjectives,
+        remainingObjectives,
+        progressPct,
+        elapsedSeconds: this.elapsedTime,
+        forgeActivated: this.forgeActivated
+      };
+    }
+
     render(ctx) {
       if (this.environment) {
         this.environment.renderBackground(ctx);

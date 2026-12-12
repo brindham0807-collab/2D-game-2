@@ -161,46 +161,112 @@
     </section>
   </div>
 
-  <!-- Phase 1 Gameplay View (hidden until started from menu) -->
+  <!-- Phase 7 HUD & Gameplay View (hidden until started from menu) -->
   <div id="game-shell" class="app-shell is-hidden">
     <header class="hud-bar" aria-label="Game status bar">
-      <div class="hud-brand">
-        <span class="hud-tag">G1350</span>
-        <h1 class="hud-title">Ember Theodolite</h1>
+      <div class="hud-top-row">
+        <div class="hud-brand">
+          <span class="hud-tag">SECTOR <span id="hud-level">1 / 5</span></span>
+          <h1 id="hud-level-name" class="hud-title">Sector 01: Survey Bench</h1>
+        </div>
+
+        <div class="hud-actions">
+          <div class="stat-pill timer-pill" title="Sector elapsed time">
+            <span class="stat-label">Time</span>
+            <span id="hud-timer" class="stat-value">00:00</span>
+          </div>
+          <button id="btn-hud-hint" class="btn btn-slate btn-sm" type="button" title="View sector hint (H)">
+            Hint
+          </button>
+          <button id="btn-hud-sound" class="btn btn-slate btn-sm" type="button" aria-pressed="true" title="Toggle sound">
+            Sound: ON
+          </button>
+          <button id="btn-hud-pause" class="btn btn-slate btn-sm" type="button" aria-pressed="false" title="Pause game (P / Esc)">
+            Pause
+          </button>
+          <button id="btn-reset" class="btn btn-brass btn-sm" type="button" title="Restart sector (R)">
+            Restart
+          </button>
+          <button id="btn-game-menu" class="btn btn-slate btn-sm" type="button" title="Return to Main Menu">
+            Menu
+          </button>
+        </div>
       </div>
 
-      <div class="hud-stats" aria-live="polite">
-        <div class="stat-pill">
-          <span class="stat-label">Sector</span>
-          <span id="hud-level" class="stat-value">1 / 5</span>
-        </div>
-        <div class="stat-pill">
-          <span class="stat-label">Gears</span>
-          <span id="hud-gears" class="stat-value">0 / 1</span>
-        </div>
+      <div class="hud-telemetry-row" aria-live="polite">
         <div class="stat-pill">
           <span class="stat-label">Bearing</span>
           <span id="hud-bearing" class="stat-value">---&deg;</span>
         </div>
         <div class="stat-pill">
+          <span class="stat-label">Dir</span>
+          <span id="hud-rotation-dir" class="stat-value">&bull; HOLD</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Align</span>
+          <span id="hud-alignment-badge" class="stat-value">UNALIGNED</span>
+        </div>
+        <div class="stat-pill">
           <span class="stat-label">Scope</span>
           <span id="hud-scope-state" class="stat-value">AIMING</span>
         </div>
+        <div class="stat-pill">
+          <span class="stat-label">Laser</span>
+          <span id="hud-laser-status" class="stat-value">STANDBY</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Receivers</span>
+          <span id="hud-receivers" class="stat-value">0 / 1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Gears</span>
+          <span id="hud-gears" class="stat-value">0 / 2</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Sync</span>
+          <span id="hud-gear-sync" class="stat-value">IDLE (0%)</span>
+        </div>
       </div>
 
-      <div class="hud-actions">
-        <button id="btn-game-menu" class="btn btn-slate" type="button" title="Return to Main Menu">
-          Menu
-        </button>
-        <button id="btn-reset" class="btn btn-brass" type="button" title="Reset current sector (R)">
-          Reset
-        </button>
+      <div class="hud-progress-strip">
+        <div class="hud-objective-meta">
+          <span id="hud-objective" class="hud-objective-text">Direct the ember beam through the basalt aperture to engage the forge gears.</span>
+          <span id="hud-objectives-summary" class="hud-objectives-summary">0 / 2 Objectives &bull; 2 Remaining (0%)</span>
+        </div>
+        <div id="hud-progress-bar" class="hud-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Sector calibration progress">
+          <div id="hud-progress-fill" class="hud-progress-fill" style="width: 0%"></div>
+        </div>
       </div>
     </header>
 
     <main class="stage-area">
       <div class="canvas-frame">
         <canvas id="game-canvas" width="960" height="540" aria-label="G1350 Ember Theodolite game canvas"></canvas>
+
+        <div id="pause-overlay" class="status-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div class="overlay-card">
+            <p class="overlay-kicker">CALIBRATION SUSPENDED</p>
+            <h2 id="pause-title" class="overlay-title">Game Paused</h2>
+            <p id="pause-sector-label" class="overlay-message">Sector 01: Survey Bench &bull; 00:00</p>
+            <div class="overlay-actions overlay-actions-stack">
+              <button id="btn-pause-resume" class="btn btn-ember" type="button">Resume</button>
+              <button id="btn-pause-restart" class="btn btn-brass" type="button">Restart Level</button>
+              <button id="btn-pause-menu" class="btn btn-slate" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="hint-overlay" class="status-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="hint-title">
+          <div class="overlay-card">
+            <p class="overlay-kicker">SURVEYOR FIELD HINT</p>
+            <h2 id="hint-title" class="overlay-title">Sector Guidance</h2>
+            <p id="hint-sector-label" class="hint-sector-label">Sector 01: Survey Bench</p>
+            <p id="hint-text" class="overlay-message"></p>
+            <div class="overlay-actions">
+              <button id="btn-hint-close" class="btn btn-brass" type="button">Back to Survey</button>
+            </div>
+          </div>
+        </div>
 
         <div id="status-overlay" class="status-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
           <div class="overlay-card">
@@ -222,7 +288,9 @@
         <span><kbd>D</kbd> / <kbd>&#8594;</kbd> Rotate Right</span>
         <span><strong>Mouse</strong> Aim Scope</span>
         <span><kbd>Space</kbd> Activate</span>
-        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>H</kbd> Hint</span>
+        <span><kbd>P</kbd> Pause</span>
+        <span><kbd>R</kbd> Restart</span>
       </div>
 
       <div id="touch-controls" class="touch-controls" aria-label="Mobile theodolite controls">
@@ -257,6 +325,7 @@
   <script defer src="src/core/Level.js"></script>
   <script defer src="src/core/GameManager.js"></script>
   <script defer src="src/ui/WorkshopBackground.js"></script>
+  <script defer src="src/ui/HUDManager.js"></script>
   <script defer src="src/ui/MenuManager.js"></script>
   <script defer src="src/main.js"></script>
 </body>

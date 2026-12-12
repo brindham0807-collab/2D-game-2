@@ -23,22 +23,41 @@ window.G1350 = window.G1350 || {};
    * HUD updates, level loading, and the requestAnimationFrame loop.
    */
   class GameManager {
-    constructor({ canvas, hud, overlay, onLevelComplete = null, onHazardHit = null, onMechanismActivate = null, onReceiverActivate = null, onGearEngage = null }) {
+    constructor({
+      canvas,
+      hud,
+      hudManager = null,
+      overlay,
+      onLevelComplete = null,
+      onHazardHit = null,
+      onMechanismActivate = null,
+      onReceiverActivate = null,
+      onGearEngage = null,
+      onSoundToggle = null,
+      onReturnToMenu = null,
+      isSoundEnabled = () => true
+    }) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.hud = hud;
+      this.hudManager = hudManager;
       this.overlay = overlay;
       this.onLevelComplete = onLevelComplete;
       this.onHazardHit = onHazardHit;
       this.onMechanismActivate = onMechanismActivate;
       this.onReceiverActivate = onReceiverActivate;
       this.onGearEngage = onGearEngage;
+      this.onSoundToggle = onSoundToggle;
+      this.onReturnToMenu = onReturnToMenu;
+      this.isSoundEnabled = isSoundEnabled;
 
       this.logicalWidth = 960;
       this.logicalHeight = 540;
       this.currentLevelNumber = 1;
       this.level = null;
       this.isRunning = false;
+      this.isPaused = false;
+      this.isHintOpen = false;
       this.isPointerAiming = false;
 
       this.input = {
@@ -78,12 +97,80 @@ window.G1350 = window.G1350 || {};
 
     stopGameplay() {
       this.isRunning = false;
+      this.isPaused = false;
+      this.isHintOpen = false;
       this.isPointerAiming = false;
       this.clearInput();
+      if (this.hudManager) {
+        this.hudManager.hidePauseModal();
+        this.hudManager.hideHintModal();
+      }
       if (this.rafId !== null) {
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+    }
+
+    pauseGame() {
+      if (!this.isRunning || !this.level || this.level.status !== "playing" || this.isPaused) return;
+      this.isPaused = true;
+      this.isHintOpen = false;
+      this.isPointerAiming = false;
+      this.clearInput();
+      if (this.hudManager) {
+        this.hudManager.hideHintModal();
+        this.hudManager.showPauseModal(this.level.getHudTelemetry());
+      }
+      this.syncHud();
+    }
+
+    resumeGame() {
+      if (!this.isPaused && !this.isHintOpen) return;
+      this.isPaused = false;
+      this.isHintOpen = false;
+      this.lastTimestamp = performance.now();
+      if (this.hudManager) {
+        this.hudManager.hidePauseModal();
+        this.hudManager.hideHintModal();
+      }
+      this.syncHud();
+    }
+
+    togglePause() {
+      if (this.isHintOpen) {
+        this.closeHint();
+        return;
+      }
+      if (this.isPaused) {
+        this.resumeGame();
+      } else {
+        this.pauseGame();
+      }
+    }
+
+    openHint() {
+      if (!this.isRunning || !this.level || this.level.status !== "playing") return;
+      this.isHintOpen = true;
+      this.isPointerAiming = false;
+      this.clearInput();
+      if (this.hudManager) {
+        this.hudManager.hidePauseModal();
+        this.hudManager.showHintModal(this.level.getHudTelemetry());
+      }
+      this.syncHud();
+    }
+
+    closeHint() {
+      if (!this.isHintOpen) return;
+      this.isHintOpen = false;
+      this.lastTimestamp = performance.now();
+      if (this.hudManager) {
+        this.hudManager.hideHintModal();
+        if (this.isPaused) {
+          this.hudManager.showPauseModal(this.level ? this.level.getHudTelemetry() : null);
+        }
+      }
+      this.syncHud();
     }
 
     clearInput() {
@@ -99,6 +186,8 @@ window.G1350 = window.G1350 || {};
       this.currentLevelNumber = levelNumber;
       this.logicalWidth = config.bounds.width;
       this.logicalHeight = config.bounds.height;
+      this.isPaused = false;
+      this.isHintOpen = false;
       this.level = new Level(config, {
         onReceiverActivate: (receiver) => {
           if (typeof this.onReceiverActivate === "function") {
@@ -113,14 +202,26 @@ window.G1350 = window.G1350 || {};
       });
       this.overlayShownForStatus = null;
       this.hideOverlay();
+      if (this.hudManager) {
+        this.hudManager.hidePauseModal();
+        this.hudManager.hideHintModal();
+      }
       this.syncHud();
     }
 
     resetCurrentLevel() {
       if (!this.level) return;
+      this.isPaused = false;
+      this.isHintOpen = false;
+      this.clearInput();
       this.level.reset();
       this.overlayShownForStatus = null;
       this.hideOverlay();
+      if (this.hudManager) {
+        this.hudManager.hidePauseModal();
+        this.hudManager.hideHintModal();
+      }
+      this.lastTimestamp = performance.now();
       this.syncHud();
     }
 
@@ -129,9 +230,33 @@ window.G1350 = window.G1350 || {};
       window.addEventListener("keydown", this.handleKeyDown);
       window.addEventListener("keyup", this.handleKeyUp);
 
-      this.hud.resetButton.addEventListener("click", () => {
-        this.resetCurrentLevel();
-      });
+      if (this.hudManager) {
+        this.hudManager.bindActions({
+          onPauseToggle: () => this.togglePause(),
+          onResume: () => this.resumeGame(),
+          onRestart: () => this.resetCurrentLevel(),
+          onMainMenu: () => {
+            if (typeof this.onReturnToMenu === "function") {
+              this.onReturnToMenu();
+            }
+          },
+          onSoundToggle: () => {
+            if (typeof this.onSoundToggle === "function") {
+              this.onSoundToggle();
+            }
+            this.syncHud();
+          },
+          onHintOpen: () => {
+            if (this.isHintOpen) this.closeHint();
+            else this.openHint();
+          },
+          onHintClose: () => this.closeHint()
+        });
+      } else if (this.hud.resetButton) {
+        this.hud.resetButton.addEventListener("click", () => {
+          this.resetCurrentLevel();
+        });
+      }
 
       this.overlay.actionButton.addEventListener("click", () => {
         if (this.level && this.level.status === "complete") {
@@ -150,7 +275,7 @@ window.G1350 = window.G1350 || {};
 
     bindCanvasPointerAim() {
       const aimTowardEvent = (event) => {
-        if (!this.isRunning || !this.level || this.level.status !== "playing") return;
+        if (!this.isRunning || this.isPaused || this.isHintOpen || !this.level || this.level.status !== "playing") return;
         const rect = this.canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
 
@@ -180,7 +305,7 @@ window.G1350 = window.G1350 || {};
     }
 
     activateMechanism() {
-      if (!this.isRunning || !this.level || this.level.status !== "playing") return;
+      if (!this.isRunning || this.isPaused || this.isHintOpen || !this.level || this.level.status !== "playing") return;
       const result = this.level.activateActiveTheodolite();
       if (result && typeof this.onMechanismActivate === "function") {
         this.onMechanismActivate(result);
@@ -223,11 +348,30 @@ window.G1350 = window.G1350 || {};
     handleKeyDown(event) {
       if (!this.isRunning) return;
 
+      if (event.code === "Escape" || event.code === "KeyP") {
+        if (this.level && this.level.status === "playing") {
+          event.preventDefault();
+          this.togglePause();
+        }
+        return;
+      }
+
+      if (event.code === "KeyH") {
+        if (this.level && this.level.status === "playing") {
+          event.preventDefault();
+          if (this.isHintOpen) this.closeHint();
+          else this.openHint();
+        }
+        return;
+      }
+
       if (event.code === "KeyR") {
         event.preventDefault();
         this.resetCurrentLevel();
         return;
       }
+
+      if (this.isPaused || this.isHintOpen) return;
 
       if ((event.code === "Enter" || event.code === "Space") && this.level && this.level.status !== "playing") {
         event.preventDefault();
@@ -277,7 +421,9 @@ window.G1350 = window.G1350 || {};
       const dt = Math.min(rawDt, 0.05);
 
       if (this.level) {
-        this.level.update(dt, this.input);
+        if (!this.isPaused && !this.isHintOpen) {
+          this.level.update(dt, this.input);
+        }
         this.level.render(this.ctx);
         this.syncHud();
         this.syncOverlay();
@@ -288,6 +434,15 @@ window.G1350 = window.G1350 || {};
 
     syncHud() {
       if (!this.level) return;
+
+      if (this.hudManager) {
+        const telemetry = this.level.getHudTelemetry();
+        this.hudManager.sync(telemetry, LevelRegistry.TOTAL_PLANNED_LEVELS, {
+          isPaused: this.isPaused || this.isHintOpen,
+          soundEnabled: this.isSoundEnabled()
+        });
+        return;
+      }
 
       this.hud.levelValue.textContent = `${this.currentLevelNumber} / ${LevelRegistry.TOTAL_PLANNED_LEVELS}`;
       this.hud.gearsValue.textContent = `${this.level.getEnergizedGearCount()} / ${this.level.gears.length}`;
